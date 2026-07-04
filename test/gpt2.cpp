@@ -3,15 +3,15 @@
 #include <ArduinoJson.h>
 
 // Datos de la red WiFi
-const char* ssid = "***REMOVED***";
-const char* password = "***REMOVED***";
+const char* ssid = "SSID_WIFI";
+const char* password = "PASSWORD_WIFI";
 
 // Datos del broker MQTT
-const char* mqtt_server = "***REMOVED***";
+const char* mqtt_server = "MQTT_SERVER_CONFIG";
 const int mqtt_port = 8883;
-const char* mqtt_user = "***REMOVED***";
-const char* mqtt_password = "***REMOVED***";
-const char* mqtt_topic = "topic_para_los_datos";
+const char* mqtt_user = "MQTT_USER";
+const char* mqtt_password = "MQTT_PASSWORD";
+const char* mqtt_topic = "MQTT_TOPIC";
 
 // Objeto de la clase WiFiClient
 WiFiClient wifiClient;

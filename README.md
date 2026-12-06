@@ -107,8 +107,9 @@ configuration, so one firmware serves a whole fleet. Wildcard-friendly for
 dashboards and ACLs: `claro/+/+/power/telemetry` = every power subsystem.
 
 **Broker** — verified against **EMQX** over TLS (port 8883, username/password).
-Any MQTT 3.1.1 broker works; the CA certificate compiled into the firmware
-(`include/ca_cert.h`) must match your broker's certificate chain.
+Any MQTT 3.1.1 broker works. The firmware ships the Let's Encrypt root
+(`include/ca_cert.h`); for any other chain, upload your broker's CA from the
+portal (**Network → MQTT Setup → CA Certificate**) — no reflash needed.
 
 The device publishes one JSON document per cycle (representative, trimmed):
 
@@ -163,7 +164,7 @@ Multipurpose plug-and-play IoT PCB (Network Telemetrix): −48 VDC (telecom) or
 ## Getting started
 
 ```bash
-cp secrets.example.h include/secrets.h     # first-boot defaults (WiFi/MQTT)
+cp include/secrets.h.example include/secrets.h   # first-boot defaults (WiFi/MQTT/portal)
 pio run -t upload                          # first flash over USB
 ```
 

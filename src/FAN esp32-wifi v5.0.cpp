@@ -183,6 +183,11 @@ void setup(){
   mqtt_ID = siteId;
   mqtt.setId(mqtt_ID.c_str());
 
+  /*TLS handshake cap: the core default is 120 s, longer than the 30 s loop
+  watchdog, so a broker that accepts TCP but stalls TLS would reboot us in a
+  loop. 10 s is ample for a real handshake. Set once; persists across
+  reconnects (including after AP-rescue recovery).*/
+  WIFIClient.setHandshakeTimeout(10);
   if(wifi_connect(ssid,password,WIFI_BOOT_ATTEMPTS)){
     #ifdef MQTT_TLS_INSECURE
     WIFIClient.setInsecure();   /*Diagnostics only: no certificate validation*/
@@ -307,6 +312,10 @@ void setup(){
     doc["highT"]   = configStore.cfg.highTemp;
     doc["lowT"]    = configStore.cfg.lowTemp;
     doc["mqtt"]    = g_mqttUp;
+    /*Network-tab status pills: STA link, rescue-AP flag and the IP to show.*/
+    doc["wifi"]    = WiFi.isConnected();
+    doc["ap"]      = apRescueMode;
+    doc["ip"]      = apRescueMode ? WiFi.softAPIP().toString() : WiFi.localIP().toString();
   }, "fan-controller");
 
   last_time = millis();
@@ -581,7 +590,15 @@ void loop() {
     }
     else g_mqttUp = false;
     /*================================================================*/
-    mqtt.client.loop();  
     //timer.tick(); // tick the timer
   }
+  /*Service the MQTT link on EVERY pass, not only at publish time: it sends
+  the keepalive PINGREQ (PubSubClient default 15 s) and delivers /control
+  messages. Inside the publish block, intervals >= ~23 s let the broker drop
+  the session (1.5 x keepalive) and every publish paid a full TLS reconnect.
+  No-op when disconnected (PubSubClient::loop() checks connected() first).*/
+  mqtt.client.loop();
+  /*Live link state for the dashboard, refreshed every pass (not only at
+  publish time), so the MQTT pill reacts within one poll.*/
+  g_mqttUp = WiFi.isConnected() && mqtt.client.connected();
 }

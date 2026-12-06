@@ -30,8 +30,27 @@ versions follow the `v*` release tags (each tag publishes a flashable
 - **BME280 driver** (I2C temperature/humidity/pressure) — ready, dormant
   until a sensor is connected.
 - Tab persistence across reloads; OTA upload progress with inline result.
+- **Network status indicators**: WiFi Setup and MQTT Setup show a live
+  Online / Offline / Rescue AP pill plus a status line (signal and IP, AP
+  address, broker state), driven by the existing 2 s status poll.
+
+### Security
+- Portal POSTs (config, relays, reboot, OTA upload chunks) reject requests
+  whose `Origin` is not the device itself (CSRF guard; 403).
+- `/api/status` now requires the portal login (it exposed door state and
+  site identity).
+- Input validation: MQTT port 1–65535; temperature thresholds must be finite
+  and within −20..100 °C (API and NVS load).
 
 ### Fixed
+- **MQTT session drops with Publish interval ≥ 30 s**: the client loop ran
+  only at publish time, so the keepalive ping was never sent and the broker
+  closed the session between publishes; every other publish reconnected and
+  one could be written to an already-closed socket. The loop now runs every
+  pass (verified on hardware: 0 reconnects at 1 min; `/control` messages are
+  delivered immediately).
+- TLS handshake capped at 10 s (core default 120 s exceeded the 30 s
+  watchdog and could cause reboot loops against a stalled broker).
 - Offline detection now shows within ~5–7 s (bounded requests, no more
   minute-long TCP hangs) and no longer flaps on reconnect.
 - Intermittent blank dashboard on reload (portal now streamed chunked with
@@ -40,8 +59,8 @@ versions follow the `v*` release tags (each tag publishes a flashable
   neighboring element (the 2 s refresh updates data only, never layout),
   no reload flicker (snapshot restore).
 - Tachometer pulse counter guarded with a critical section (no lost edges).
-- Full English UI (config values such as the subsystem list remain user
-  data).
+- Full English UI, including API error messages (config values such as the
+  subsystem list remain user data).
 
 ## [6.0.0] — 2026-07-04
 End-to-end modernization: pioarduino platform (Arduino core 3.x /

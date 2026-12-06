@@ -86,7 +86,10 @@ public:
         cfg.pubSecs = _prefs.getUShort("pubSecs", 1);   /*default = today's 1 s cadence*/
         _prefs.end();
         /*Sanity: a broken saved range must never disable cooling.*/
-        if (!(cfg.highTemp > cfg.lowTemp)) { cfg.highTemp = 43.0f; cfg.lowTemp = 24.0f; }
+        if (!(isfinite(cfg.highTemp) && isfinite(cfg.lowTemp) && cfg.highTemp > cfg.lowTemp)) {
+            cfg.highTemp = 43.0f; cfg.lowTemp = 24.0f;   /*also rejects a stored "inf"*/
+        }
+        if (cfg.mqttPort == 0) cfg.mqttPort = MQTT_PORT;
         /*The alarm reset band is limited to 20% of the configured range.*/
         float maxTempHysteresis =
             (float)((int)(((cfg.highTemp - cfg.lowTemp) * 2.0f) + 0.0001f)) / 10.0f;

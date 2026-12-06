@@ -41,7 +41,7 @@ Design notes:
 #include "config-NT.h"
 
 static const char PORTAL_HTML[] PROGMEM = R"HTML(
-<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FAN Controller</title><style>
 :root{
@@ -97,6 +97,13 @@ padding:5px 12px;border-radius:999px;white-space:nowrap}
 section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-top:16px}
 section>h2{font-size:.95rem;color:var(--txt);margin:0 0 4px;display:flex;align-items:center;gap:8px}
 section>h2 svg{width:16px;height:16px;fill:var(--accent)}
+.pill{margin-left:auto;display:inline-flex;align-items:center;gap:5px;font-size:.7rem;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap;flex:0 0 auto;color:var(--mut);background:rgba(136,150,172,.12);border:1px solid var(--line)}
+.pill .pd{width:7px;height:7px;border-radius:50%;background:currentColor}
+.pill.ok{color:var(--ok);background:rgba(52,211,153,.12);border-color:rgba(52,211,153,.3)}
+.pill.ok .pd{animation:pulse 2s infinite}
+.pill.bad{color:var(--bad);background:rgba(248,113,113,.12);border-color:rgba(248,113,113,.3)}
+.pill.warn{color:var(--warn);background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.3)}
+.stl{font-size:.74rem;color:var(--mut);margin:0}
 section>.hint{font-size:.76rem;color:var(--mut);margin:0 0 12px}
 .fgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 14px}
 .f-full{grid-column:1/-1}
@@ -235,7 +242,7 @@ header{justify-content:center;text-align:center}.brand{justify-content:center}.c
 <div class="logo"><svg viewBox="0 0 24 24"><path d="M20.79,13.95L18.46,14.57L16.46,13.44V10.56L18.46,9.43L20.79,10.05L21.31,8.12L19.54,7.65L20,5.88L18.07,5.36L17.45,7.69L15.45,8.82L13,7.4V5.14L14.71,3.43L13.29,2L12,3.29L10.71,2L9.29,3.43L11,5.14V7.4L8.55,8.82L6.55,7.69L5.93,5.36L4,5.88L4.46,7.65L2.69,8.12L3.21,10.05L5.54,9.43L7.54,10.56V13.44L5.54,14.57L3.21,13.95L2.69,15.88L4.46,16.35L4,18.12L5.93,18.64L6.55,16.31L8.55,15.18L11,16.6V18.86L9.29,20.57L10.71,22L12,20.71L13.29,22L14.71,20.57L13,18.86V16.6L15.45,15.18L17.45,16.31L18.07,18.64L20,18.12L19.54,16.35L21.31,15.88L20.79,13.95M12,10A2,2 0 0,1 14,12A2,2 0 0,1 12,14A2,2 0 0,1 10,12A2,2 0 0,1 12,10Z"/></svg></div>
 <div><h1>FAN Controller</h1><p>Power &middot; Cooling</p></div>
 </div>
-<div class="conn"><span class="dot" id="dot"></span><span id="connTxt">Conectando&hellip;</span></div>
+<div class="conn"><span class="dot" id="dot"></span><span id="connTxt">Connecting&hellip;</span></div>
 </header>
 <div class="tags">
 <span class="tag"><b>Op</b> %MQTTOPER%</span>
@@ -331,7 +338,8 @@ header{justify-content:center;text-align:center}.brand{justify-content:center}.c
 
 <div class="tabpane" id="pane-net">
 <section>
-<h2><svg viewBox="0 0 24 24"><path d="M12 18a2 2 0 100 4 2 2 0 000-4zM4.9 11 3.5 9.6a12 12 0 0117 0L19 11a10 10 0 00-14.1 0zm2.8 2.8L6.3 12.4a8 8 0 0111.4 0l-1.4 1.4a6 6 0 00-8.6 0z"/></svg>WiFi Setup</h2>
+<h2><svg viewBox="0 0 24 24"><path d="M12 18a2 2 0 100 4 2 2 0 000-4zM4.9 11 3.5 9.6a12 12 0 0117 0L19 11a10 10 0 00-14.1 0zm2.8 2.8L6.3 12.4a8 8 0 0111.4 0l-1.4 1.4a6 6 0 00-8.6 0z"/></svg>WiFi Setup<span class="pill" id="wSt"><span class="pd"></span><span>&mdash;</span></span></h2>
+<p class="stl" id="wStI"></p>
 <p class="hint">On save, the device reboots to apply the changes.</p>
 <form method="POST" action="/api/config"><div class="fgrid">
 <div><label>WiFi SSID</label><input name="wifiSsid" value="%WIFISSID%"></div>
@@ -340,7 +348,8 @@ header{justify-content:center;text-align:center}.brand{justify-content:center}.c
 <button type="submit">Save and Restart</button></form>
 </section>
 <section>
-<h2><svg viewBox="0 0 24 24"><path d="M5 3a1 1 0 000 2 6 6 0 016 6 1 1 0 002 0A8 8 0 005 3zm0 4a1 1 0 100 2 2 2 0 012 2 1 1 0 102 0 4 4 0 00-4-4zm.5 5.5a1.5 1.5 0 100 3 1.5 1.5 0 000-3z"/></svg>MQTT Setup</h2>
+<h2><svg viewBox="0 0 24 24"><path d="M5 3a1 1 0 000 2 6 6 0 016 6 1 1 0 002 0A8 8 0 005 3zm0 4a1 1 0 100 2 2 2 0 012 2 1 1 0 102 0 4 4 0 00-4-4zm.5 5.5a1.5 1.5 0 100 3 1.5 1.5 0 000-3z"/></svg>MQTT Setup<span class="pill" id="mSt"><span class="pd"></span><span>&mdash;</span></span></h2>
+<p class="stl" id="mStI"></p>
 <p class="hint">On save, the device reboots to apply the changes.</p>
 <form method="POST" action="/api/config"><div class="fgrid">
 <div><label>MQTT Server</label><input name="mqttServer" value="%MQTTSERVER%"></div>
@@ -493,8 +502,13 @@ var g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,cc);g.addColorStop(1,'tra
 x.globalAlpha=.16;x.fillStyle=g;x.fill();x.globalAlpha=1;
 path();x.strokeStyle=cc;x.lineWidth=2;x.lineJoin='round';x.lineCap='round';x.stroke();
 var lp=p[p.length-1];x.beginPath();x.arc(lp[0],lp[1],3,0,7);x.fillStyle=cc;x.fill()}
-var _live=null;
+var _live=null,_pill={};
+/*Network-tab status pill: touch the DOM only when class/text/detail change.*/
+function setPill(id,c,t,info){var k=c+'|'+t+'|'+info;if(_pill[id]===k)return;_pill[id]=k;
+ var e=document.getElementById(id);e.className='pill '+c;e.lastChild.textContent=t;
+ document.getElementById(id+'I').textContent=info;}
 function setLive(ok){if(ok===_live)return;_live=ok;   /*touch the DOM only when Online<->Offline actually flips*/
+ if(!ok){setPill('wSt','','—','');setPill('mSt','','—','');}   /*portal lost the device: never show a stale green*/
  document.getElementById('dot').className='dot '+(ok?'live':'dead');
  document.getElementById('connTxt').textContent=ok?'Online':'Offline';
  document.getElementById('pane-tele').classList.toggle('stale',!ok);}
@@ -783,6 +797,12 @@ function renderStatus(d,appendHistory){
  document.getElementById('mDoor').innerHTML=d.door?'<span class="badge bad">&#9888; OPEN</span>':'<span class="badge ok">&#10003; CLOSED</span>';
  var rs=d.rssi;document.getElementById('mRssi').innerHTML=rs+'<small>dBm</small>';
  document.getElementById('mRssiSub').textContent=rs>=-60?'Excellent':(rs>=-70?'Good':(rs>=-80?'Fair':'Weak'));
+ if('wifi' in d){   /*Network tab status pills (older snapshots lack these fields)*/
+  if(d.ap)setPill('wSt','warn','Rescue AP','Device in AP mode: '+d.ip);
+  else if(d.wifi)setPill('wSt','ok','Online','Signal '+rs+' dBm · IP '+d.ip);
+  else setPill('wSt','bad','Offline','Not connected to WiFi');
+  setPill('mSt',d.mqtt?'ok':'bad',d.mqtt?'Online':'Offline',
+   d.mqtt?'Connected to broker':(d.wifi?'Broker not reachable, retrying':'Waiting for WiFi'));}
  document.getElementById('mUp').textContent=d.uptime;
  document.getElementById('mVer').textContent='v'+d.version;
  return true;
@@ -821,11 +841,30 @@ private:
     bool _rebootPending = false;
     uint32_t _rebootAt = 0;
 
+    /*CSRF guard: browsers attach cached Basic-auth credentials to cross-site
+    requests too, so a hostile web page could POST to the portal (even /update).
+    Browsers always send Origin on POST; it must name this host. Requests with
+    no Origin (curl, scripts) still have to pass Basic auth.*/
+    static bool _sameOrigin(AsyncWebServerRequest* req){
+        if (req->method() != HTTP_POST || !req->hasHeader("Origin")) return true;
+        if (!req->hasHeader("Host")) return false;
+        return req->getHeader("Origin")->value() ==
+               String("http://") + req->getHeader("Host")->value();
+    }
+
     bool _auth(AsyncWebServerRequest* req){
+        if (!_sameOrigin(req)){
+            req->send(403, "text/plain", "Cross-origin request blocked");
+            return false;
+        }
         if (req->authenticate("admin", _store->cfg.webPass)) return true;
         req->requestAuthentication();
         return false;
     }
+
+    /*Temperature thresholds must be finite and physically sensible: "inf"
+    would pass hi > lo and silently disable the HIGH alarm and the curve.*/
+    static bool _tempOk(float t){ return isfinite(t) && t >= -20.0f && t <= 100.0f; }
 
     static void _copyParam(AsyncWebServerRequest* req, const char* name,
                            char* dst, size_t dstLen, bool skipIfEmpty){
@@ -921,7 +960,7 @@ private:
             {-5, "Guayaquil / Bogota (UTC-5)"},
             {-4, "Santiago / Caracas / La Paz (UTC-4)"},
             {-3, "Buenos Aires / Sao Paulo (UTC-3)"},
-            { 0, "UTC / Londres (UTC+0)"},
+            { 0, "UTC / London (UTC+0)"},
             { 1, "Madrid (UTC+1)"},
         };
         String tzOpts;
@@ -965,6 +1004,9 @@ public:
         });
 
         _server.on("/api/status", HTTP_GET, [this](AsyncWebServerRequest* req){
+            /*Auth too: it exposes the cabinet door state, site path and
+            firmware version. The dashboard's fetch reuses the cached creds.*/
+            if (!_auth(req)) return;
             JsonDocument doc;
             if (_fillStatus) _fillStatus(doc);
             String out;
@@ -981,7 +1023,7 @@ public:
                 String wp = req->getParam("webPass", true)->value();
                 if (wp.length() != 0 && (wp.length() < 8 || wp.length() > 63)){
                     req->send(400, "text/plain",
-                              "Password del portal invalido: use 8 a 63 caracteres");
+                              "Invalid portal password: use 8 to 63 characters");
                     return;
                 }
             }
@@ -989,8 +1031,10 @@ public:
             _copyParam(req, "wifiSsid",   c.wifiSsid,   sizeof(c.wifiSsid),   false);
             _copyParam(req, "wifiPass",   c.wifiPass,   sizeof(c.wifiPass),   true);
             _copyParam(req, "mqttServer", c.mqttServer, sizeof(c.mqttServer), false);
-            if (req->hasParam("mqttPort", true))
-                c.mqttPort = (uint16_t) req->getParam("mqttPort", true)->value().toInt();
+            if (req->hasParam("mqttPort", true)){
+                long port = req->getParam("mqttPort", true)->value().toInt();
+                if (port >= 1 && port <= 65535) c.mqttPort = (uint16_t)port;   /*ignore junk*/
+            }
             _copyParam(req, "mqttUser",   c.mqttUser,   sizeof(c.mqttUser),   false);
             _copyParam(req, "mqttPass",   c.mqttPass,   sizeof(c.mqttPass),   true);
             _copyParam(req, "mqttOper",   c.mqttOperator,  sizeof(c.mqttOperator),  false);
@@ -998,10 +1042,14 @@ public:
             _copyParam(req, "mqttSite",   c.mqttSite,      sizeof(c.mqttSite),      false);
             _copyParam(req, "mqttSubsys", c.mqttSubsystem, sizeof(c.mqttSubsystem), false);
             _copyParam(req, "webPass",    c.webPass,    sizeof(c.webPass),    true);
-            if (req->hasParam("highTemp", true))
-                c.highTemp = req->getParam("highTemp", true)->value().toFloat();
-            if (req->hasParam("lowTemp", true))
-                c.lowTemp = req->getParam("lowTemp", true)->value().toFloat();
+            if (req->hasParam("highTemp", true)){
+                float t = req->getParam("highTemp", true)->value().toFloat();
+                if (_tempOk(t)) c.highTemp = t;   /*ignore junk*/
+            }
+            if (req->hasParam("lowTemp", true)){
+                float t = req->getParam("lowTemp", true)->value().toFloat();
+                if (_tempOk(t)) c.lowTemp = t;
+            }
             if (req->hasParam("tzOffset", true)){
                 float tz = req->getParam("tzOffset", true)->value().toFloat();
                 if (tz >= -12.0f && tz <= 14.0f) c.tzOffset = tz;   /*ignore junk*/
@@ -1024,7 +1072,7 @@ public:
             /api/config). Works for changes that keep the same IP; a WiFi change
             moves the device to another network, so the redirect may not reach.*/
             req->send(200, "text/html",
-                "<!DOCTYPE html><html lang=\"es\"><head><meta charset=\"utf-8\">"
+                "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">"
                 "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
                 "<style>body{font-family:system-ui,sans-serif;background:#111827;"
                 "color:#e5e7eb;text-align:center;padding:48px}h2{color:#34d399}</style>"
@@ -1046,8 +1094,8 @@ public:
                 hi = req->getParam("highTemp", true)->value().toFloat();
             if (req->hasParam("lowTemp", true))
                 lo = req->getParam("lowTemp", true)->value().toFloat();
-            if (!(hi > lo)){
-                req->send(400, "text/plain", "High debe ser mayor que Low");
+            if (!_tempOk(hi) || !_tempOk(lo) || !(hi > lo)){
+                req->send(400, "text/plain", "Thresholds must be -20..100 C with High > Low");
                 return;
             }
             c.highTemp = hi; c.lowTemp = lo;
@@ -1131,7 +1179,7 @@ public:
             if (req->hasParam("pwmN", true)) n = req->getParam("pwmN", true)->value().toFloat();
             if (req->hasParam("pwmP", true)) p = req->getParam("pwmP", true)->value().toFloat();
             if (!(n >= 0.0f && n <= 1.0f) || !(p >= 1.0f && p <= 10.0f)){
-                req->send(400, "text/plain", "n (0-1) o p (1-10) fuera de rango");
+                req->send(400, "text/plain", "n (0-1) or p (1-10) out of range");
                 return;
             }
             c.pwmN = n; c.pwmP = p;
@@ -1149,12 +1197,12 @@ public:
         _server.on("/api/fanlogic", HTTP_POST, [this](AsyncWebServerRequest* req){
             if (!_auth(req)) return;
             if (!req->hasParam("logic", true)){
-                req->send(400, "text/plain", "falta 'logic'");
+                req->send(400, "text/plain", "missing 'logic'");
                 return;
             }
             int v = req->getParam("logic", true)->value().toInt();
             if (v < 0 || v > 3){
-                req->send(400, "text/plain", "logic invalido (0-3)");
+                req->send(400, "text/plain", "invalid logic (0-3)");
                 return;
             }
             _store->cfg.fanAlarmLogic = (uint8_t)v;
@@ -1173,7 +1221,7 @@ public:
             for (int i = 0; i < 4; i++){
                 String k = "r" + String(i);
                 int v = req->hasParam(k, true) ? req->getParam(k, true)->value().toInt() : 0;
-                if (v < 0 || v > 3){ req->send(400, "text/plain", "valor invalido"); return; }
+                if (v < 0 || v > 3){ req->send(400, "text/plain", "invalid value (0-3)"); return; }
                 nm[i] = (uint8_t)v;
             }
             /*Mutual exclusion: a non-free signal can only drive one relay.*/
@@ -1199,7 +1247,10 @@ public:
             },
             [this](AsyncWebServerRequest* req, String filename, size_t index,
                    uint8_t* data, size_t len, bool final){
-                if (!req->authenticate("admin", _store->cfg.webPass)) return;
+                /*Chunks are flashed before the final handler runs: check
+                origin + auth here too, or a cross-site upload would still
+                write the image.*/
+                if (!_sameOrigin(req) || !req->authenticate("admin", _store->cfg.webPass)) return;
                 if (index == 0){
                     Serial.printf("\nOTA start: %s", filename.c_str());
                     Update.begin(UPDATE_SIZE_UNKNOWN);

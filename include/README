@@ -1,33 +1,20 @@
+Firmware modules (header-only), included by src/FAN esp32-wifi v5.0.cpp
 
-Este directorio contiene los siguientes archivos:
-- IoT-NT.h
-- mqtt-NT.h
-- sensor-NT-02.h
+IoT-NT.h           NT-IoT Board pin map (PWM, tach, relays, digital/analog
+                   inputs, I2C, 1-Wire) and board description.
+sensor-NT-02.h     Component model: Status {code, alm}; sensors (DS18B20,
+                   BME280, DTH22, PINSTATE, TACHOMETER); actuators (PWM,
+                   PINCONTROL); Sensors/Actuators registries; Device and its
+                   JSON serialisation (the MQTT payload).
+config-NT.h        Runtime configuration in NVS (ConfigStore/AppConfig): load
+                   with sanitisation, save, factory reset, factory credentials.
+web-NT.h           Web portal: the dashboard page (PROGMEM) and the HTTP API
+                   (auth, CSRF guard, validation, OTA).
+mqtt-NT.h          MQTT client wrapper (PubSubClient): connect, subscribe,
+                   JSON publish with buffer-size guard.
+wireless-NT.h      WiFi station connect / check helpers.
+ca_cert.h          Built-in broker trust anchor (ISRG Root X1, Let's Encrypt).
+secrets.h.example  Template for secrets.h (first-boot WiFi/MQTT defaults).
+                   Copy to secrets.h (git-ignored) and edit.
 
-Archivo IoT-NT.h
-Este archivo contiene redefiniciones de los pines del ESP32 en una tarjeta PCB fabricada 
-por Network Telemetrix para fines de monitoreo y control IoT de multiples parametros mediantes sensores.
-Especificaciones tecnicas de IoT-board-NT v3.0:
-- 4 Digital Input   --> IN_1...IN_4
-- 4 Analog Input    --> AN_...AN_4 
-- 8 Digital Output  --> RELAY_1...RELAY_4
-- 1 SPI Port        --> Pins: MISO, MOSI, CLK, SS, +5V, +3.3V, GND
-- 1 I2C Port        --> Pins: SDA, SCL, +5V, GND
-- 1 One-Wire Port   --> Pins: 1-Wire, +5V, GND
-- 2 PWM Port        --> Pins: GND, -48V, PWM, Tach 
-- 1 PWR Port        --> -48VDC
-- Vcc Power Supply  --> +5VDC 
-- Serial Port       --> Pins: Tx, Rx
-- WiFi and Bluetooth connection
-La tarjeta PCB ha sido diseñada con componentes en el mercado de larga durabilidad, excelente calidad
-y prestaciones, ademas de basar su diseño en un criterio Plug and Play, es decir, Se puede reemplazar
-sensores y el controlador (ESP32), lo que convierte a esta tarjeta en un diseño robusto, resistente e 
-ideal para su uso en aplicaciones indoor, outdoor y ambientes industriales.
-La tarjeta se puede energizar con 2 fuentes de alimentacion: Un puerto de alimentacion de -48VDC 
-muy util en aplicaciones industriales y un puerto de alimentacion de +5V para aplicaciones 
-residenciales y domatica. Solo se puede seleccionar una de las fuentes a la vez mediante unos 
-pines selector de power supply.
-A la entrada de la alimentacion de -48VDC la tarjeta cuenta con un circuito de proteccion de 
-polarizacion inversa y de corriente de cortocircuito.
-Los puertos PWM son adecuados para control de FAN de 48VDC. Estos FANs tambien tienen un circuito 
-de proteccion de corriente mediante fusibles de 5A a 6A.
+See docs/architecture.md for how they fit together.

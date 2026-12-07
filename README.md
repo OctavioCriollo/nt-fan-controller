@@ -40,6 +40,19 @@ runtime-configurable from the browser, no recompile in the field.
   publishes a release whose `.bin` uploads straight from the OTA page, with
   progress and success/error feedback.
 
+## Documentation
+
+| Document | What it explains |
+| --- | --- |
+| [Architecture](docs/architecture.md) | Tasks, boot sequence, control cycle, sampling model, failure handling, memory budget, design decisions |
+| [Hardware](docs/hardware.md) | NT-IoT Board pin map, door/tach/relay behaviour, BOOT factory reset, GPIO12 note |
+| [Configuration](docs/configuration.md) | Every setting: default, valid range, where to change it, live vs. reboot |
+| [Web portal & API](docs/web-portal.md) | Dashboard tabs, status pills, refresh model, HTTP endpoints |
+| [MQTT](docs/mqtt.md) | Topics, payload field reference, broker setup (EMQX + Traefik), troubleshooting |
+| [Security](docs/security.md) | Credentials model, factory defaults, portal protections, known limits |
+| [Operations](docs/operations.md) | Build, on-site commissioning, OTA, serial log, troubleshooting |
+| [Changelog](CHANGELOG.md) | User-facing changes per release |
+
 ## Web dashboard
 
 A single self-contained page served from the ESP32 itself (PROGMEM, no
@@ -112,31 +125,31 @@ Any MQTT 3.1.1 broker works. The firmware ships the Let's Encrypt root
 (`include/ca_cert.h`); for any other chain, upload your broker's CA from the
 portal (**Network → MQTT Setup → CA Certificate**) — no reflash needed.
 
-The device publishes one JSON document per cycle (representative, trimmed):
+Every *Publish interval* (1 s … 5 min, set in the portal) the device publishes
+one JSON document: a `device` with maps of `sensors` and `actuators` keyed by id,
+each carrying a `status = {code, alm}` (trimmed; full reference in
+[docs/mqtt.md](docs/mqtt.md)):
 
 ```json
 {
-  "id": "Controller",
-  "model": "ESP_32",
-  "mac": "A0:B1:C2:D3:E4:F5",
-  "ip": "192.168.1.147",
-  "timestamp": "2026-07-17T04:45:12",
-  "sensors": [
-    { "id": "temp1", "model": "DS18B20", "temperature": 36.52,
-      "upper": 43.0, "lower": 24.0, "status": { "alm": false, "code": "OK" } },
-    { "id": "fan1", "model": "TACHOMETER", "rpm": 2340,
-      "status": { "alm": false, "code": "FAN1 ON" } },
-    { "id": "fan2", "model": "TACHOMETER", "rpm": 2310,
-      "status": { "alm": false, "code": "FAN2 ON" } },
-    { "id": "doorOpenMon", "model": "DIGITAL_STATE", "state": false }
-  ],
-  "actuators": [
-    { "id": "speedFan1", "model": "PWM", "value": 65.97 },
-    { "id": "speedFan2", "model": "PWM", "value": 65.97 },
-    { "id": "doorOpenAlarm", "model": "DIGITAL_CONTROL", "state": false },
-    { "id": "fanAlarm",      "model": "DIGITAL_CONTROL", "state": true },
-    { "id": "tempAlarm",     "model": "DIGITAL_CONTROL", "state": false }
-  ]
+  "device": {
+    "sensors": {
+      "temp1": { "model": "DS18B20", "temperature": 36.52, "upper": 43, "lower": 24,
+                 "status": { "code": "OK", "alm": false } },
+      "fan1":  { "model": "TACHOMETER", "rpm": 2340, "status": { "code": "Fan Working", "alm": false } },
+      "fan2":  { "model": "TACHOMETER", "rpm": 2310, "status": { "code": "Fan Working", "alm": false } },
+      "doorOpenMon": { "model": "BIT_STATE", "state": false }
+    },
+    "actuators": {
+      "speedFan1": { "value": 65.97, "status": { "code": "FAN1 ON", "alm": false } },
+      "speedFan2": { "value": 65.97, "status": { "code": "FAN2 ON", "alm": false } },
+      "tempAlarm": { "model": "ON_OFF", "state": false, "status": { "code": "Temp OK", "alm": false } },
+      "fanAlarm":  { "model": "ON_OFF", "state": true,  "status": { "code": "Fan OK",  "alm": false } },
+      "doorOpenAlarm": { "model": "ON_OFF", "state": false, "status": { "code": "Door is CLOSE", "alm": false } }
+    },
+    "id": "Controller", "platform": "ESP-32", "MAC": "A0:B1:C2:D3:E4:F5", "IP": "192.168.1.147",
+    "timestamp": "2026-12-07T04:18:39"
+  }
 }
 ```
 
@@ -212,9 +225,9 @@ All settings return to defaults and the factory credentials above apply.
 This firmware is the **golden template** of the NT-IoT Board family. The shared
 core (sensor/actuator classes, config store, MQTT, portal) is being extracted
 into an **NT-core** library that the sibling firmwares (generator monitoring,
-heater control) will consume. Full engineering documentation (design docs,
-changelogs, audits, roadmaps) is maintained in the parent NT-IoT Board
-workspace.
+heater control) will consume. The user and integrator documentation lives in
+[`docs/`](docs/); internal engineering notes (design history, audits, roadmaps)
+are maintained in the parent NT-IoT Board workspace.
 
 ## Contributing
 

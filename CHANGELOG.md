@@ -30,6 +30,11 @@ versions follow the `v*` release tags (each tag publishes a flashable
 - **BME280 driver** (I2C temperature/humidity/pressure) — ready, dormant
   until a sensor is connected.
 - Tab persistence across reloads; OTA upload progress with inline result.
+- **Documentation set** in `docs/`: architecture, hardware, configuration,
+  web portal & HTTP API, MQTT (payload field reference, broker setup),
+  security and operations (commissioning, OTA, troubleshooting). README
+  telemetry sample corrected to the real payload schema; Network and Device
+  screenshots refreshed.
 - **Network status indicators**: WiFi Setup and MQTT Setup show a live
   Online / Offline / Rescue AP pill plus a status line (signal and IP, AP
   address, broker state), driven by the existing 2 s status poll.

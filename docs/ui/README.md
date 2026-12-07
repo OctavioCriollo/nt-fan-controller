@@ -12,10 +12,10 @@
 |---|---|---|---|---|
 | 1 | Telemetry | [Gauge](https://lucide.dev/icons/gauge) | Live measurements | tele |
 | 2 | Control | [Sliders Vertical](https://lucide.dev/icons/sliders-vertical) | Relay and PWM controls | ctrl |
-| 3 | Network | [Network](https://lucide.dev/icons/network) | Network topology, Wi-Fi and MQTT | net |
-| 4 | Alarms | [Bell](https://lucide.dev/icons/bell) | Alarm monitoring (proposed) | alarms (proposed) |
-| 5 | AI | [Brain Circuit](https://lucide.dev/icons/brain-circuit) | Artificial intelligence (proposed) | ai (proposed) |
-| 6 | Device | [CPU](https://lucide.dev/icons/cpu) | Device identity, security, firmware | dev |
+| 3 | Alarms | [Bell](https://lucide.dev/icons/bell) | Alarm monitoring (proposed) | alarms (proposed) |
+| 4 | Network | [Network](https://lucide.dev/icons/network) | Network topology, Wi-Fi and MQTT | net |
+| 5 | Device | [CPU](https://lucide.dev/icons/cpu) | Device identity, security, firmware | dev |
+| 6 | AI | [Brain Circuit](https://lucide.dev/icons/brain-circuit) | Artificial intelligence (proposed) | ai (proposed) |
 
 Use the original outline SVGs, not horizontal sliders, a router icon for Network, a gear for Device, or AI-generated illustrations. SVG paths are embedded from Lucide 0.456.0; see [license](LUCIDE-LICENSE.txt).
 

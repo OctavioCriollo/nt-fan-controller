@@ -37,6 +37,8 @@ jobs:
         run: |
           g++ -std=c++11 -Wall -Wextra -Werror -Iinclude tests/ai_config_record_test.cpp -o /tmp/ai_record_test
           /tmp/ai_record_test
+          g++ -std=c++11 -Wall -Wextra -Werror -Iinclude tests/ai_config_validator_cli.cpp -o /tmp/ai_config_validator
+          python tests/ai_config_validator_parity.py
 
       - name: Install PlatformIO
         run: pip install platformio

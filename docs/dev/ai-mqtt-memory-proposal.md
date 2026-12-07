@@ -40,3 +40,6 @@ https://docs.emqx.com/en/cloud/latest/data_integration/http_server.html
 https://supabase.com/docs/guides/api
 https://supabase.com/docs/guides/database/postgres/row-level-security
 https://pubsubclient.knolleary.net/api.html
+
+## Owner approval and expanded reference
+Owner chose independent Memory Service as preferred, native EMQX sink for quick ingestion trial, chat deferred, no combined telemetry/chat. n8n candidate alongside Node-RED, Python and Node.js. See [full responsive visual reference and n8n evaluation](ai-mqtt-design-record.md).

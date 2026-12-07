@@ -1,5 +1,10 @@
 #include "ai-config-runtime.h"
 #include "ai-config-service.h"
+#include "ai-config-api-runtime.h"
+#include "ai-config-api-job.h"
+#include <esp_random.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
 #include "ai-config-nvs.h"
 #include <Arduino.h>
 #include <esp_heap_caps.h>
@@ -10,6 +15,17 @@ ConfigService service(backend);
 uint32_t start=0;
 bool later=false;
 bool started=false;
+ApiJob job;
+SemaphoreHandle_t apiMutex=nullptr;
+uint32_t epoch=0;
+// Created before the web server starts. Short lock; no flash operations inside.
+class ApiLock {
+    bool held_;
+public:
+    ApiLock():held_(apiMutex&&xSemaphoreTake(apiMutex,pdMS_TO_TICKS(25))==pdTRUE){}
+    ~ApiLock(){if(held_)xSemaphoreGive(apiMutex);}
+    explicit operator bool() const{return held_;}
+};
 void report(const char* phase){
     const uint32_t caps=MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT;
     Capacity c;
@@ -43,4 +59,70 @@ void diagnosticsTick(){
     }
 }
 bool factoryResetAi(){return service.resetAi();}
+
+// No write endpoint enabled in normal builds until lab/physical acceptance.
+// An explicitly opted-in diagnostic build may enable the bounded write route.
+#ifndef NT_AI_CONFIG_WRITE_TEST
+#define NT_AI_CONFIG_WRITE_TEST 0
+#endif
+bool apiWritesEnabled(){return NT_AI_CONFIG_WRITE_TEST==1;}
+void apiInit(){
+    if(!apiMutex)apiMutex=xSemaphoreCreateMutex();
+    if(!epoch){epoch=esp_random();if(!epoch)epoch=1;}
 }
+uint32_t apiEpoch(){return epoch;}
+unsigned apiRead(uint32_t& ticket){
+    ApiLock l;if(!l)return 503;
+    return job.begin(Op::ReadConfig,0,0,0,millis(),ticket);
+}
+unsigned apiStartWrite(uintptr_t owner,size_t size,uint32_t expected,uint32_t& ticket){
+    if(!apiWritesEnabled())return 503;
+    ApiLock l;if(!l)return 503;
+    return job.begin(Op::SaveConfig,owner,size,expected,millis(),ticket);
+}
+bool apiAppend(uintptr_t owner,const uint8_t* data,size_t len,size_t index,size_t total){
+    ApiLock l;return l&&job.append(owner,data,len,index,total,millis());
+}
+bool apiSubmit(uintptr_t owner,uint32_t& ticket){
+    if(!apiWritesEnabled())return false;
+    ApiLock l;return l&&job.submit(owner,millis(),ticket);
+}
+void apiDisconnect(uintptr_t owner,uint32_t ticket){
+    ApiLock l;if(l&&job.ticket()==ticket)job.disconnect(owner);
+}
+void apiAbort(uintptr_t owner){
+    ApiLock l;if(l)job.disconnect(owner);
+}
+unsigned apiResult(uint32_t ticket,String& body){
+    ApiLock l;if(!l)return 503;
+    Reply r;const uint8_t* config=nullptr;
+    const unsigned code=job.result(ticket,millis(),r,config);
+    // A busy mutex and an expired/unknown ticket have no reply payload.
+    if(code==202||code==404)return code;
+    char meta[240];
+    const int n=snprintf(meta,sizeof(meta),
+      "{\"storage\":\"%s\",\"revision\":%lu,\"source\":\"%s\",\"inferenceEnabled\":false",
+      statusName(r.storage),(unsigned long)r.revision,
+      r.fromStorage?"saved":(r.hasConfig?"defaults":"none"));
+    if(n<0||size_t(n)>=sizeof(meta)||!body.reserve(size_t(n)+r.size+24))return 503;
+    if(!body.concat(meta,size_t(n)))return 503;
+    if(config&&r.hasConfig){
+        if(!body.concat(",\"config\":",10)||!body.concat(reinterpret_cast<const char*>(config),r.size)){body="";return 503;}
+    }
+    if(!body.concat('}')){body="";return 503;}
+    return code;
+}
+void apiTick(){
+    {
+        ApiLock l;if(!l||!job.claim(millis()))return;
+    }
+    // Only Arduino loop calls execute. Async handlers see Running and never
+    // touch the job payload/reply until finish publishes under the same lock.
+    job.execute(service);
+    // Once claimed the result must be published, not discarded on lock contention.
+    if(apiMutex&&xSemaphoreTake(apiMutex,portMAX_DELAY)==pdTRUE){
+        job.finish(millis());xSemaphoreGive(apiMutex);
+    }
+}
+}
+

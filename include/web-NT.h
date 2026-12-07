@@ -40,6 +40,8 @@ Design notes:
 #include <esp_mac.h>
 #include "config-NT.h"
 #include "portal-chunk-stream.h"
+#include "ai-config-api-runtime.h"
+#include "ai-config-api-job.h"
 
 static const char PORTAL_HTML[] PROGMEM = R"HTML(
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
@@ -945,6 +947,98 @@ private:
         return false;
     }
 
+
+    /* Stage 2.4b experimental API. Basic auth + explicit custom header,
+       strict Origin when present; no CORS, no secrets, no caching. */
+    static void _aiReply(AsyncWebServerRequest* req,unsigned code,const String& body){
+        auto* res=req->beginResponse(code,"application/json",body);
+        res->addHeader("Cache-Control","no-store");
+        res->addHeader("X-Content-Type-Options","nosniff");
+        req->send(res);
+    }
+    static void _aiError(AsyncWebServerRequest* req,unsigned code){
+        const char* reason=code==400?"invalid_request":code==403?"forbidden":
+            code==404?"unknown_ticket":code==413?"too_large":code==415?"unsupported_media_type":
+            code==409?"conflict":code==507?"no_space":"unavailable";
+        String body="{\"error\":\"";body+=reason;body+="\"}";
+        _aiReply(req,code,body);
+    }
+    unsigned _aiGuard(AsyncWebServerRequest* req) const{
+        if(!req->authenticate("admin",_store->cfg.webPass))return 401;
+        if(req->hasHeader("Origin")&&(!req->hasHeader("Host")||
+           req->getHeader("Origin")->value()!=String("http://")+req->getHeader("Host")->value()))return 403;
+        if(!req->hasHeader("X-NT-AI")||req->getHeader("X-NT-AI")->value()!="1")return 403;
+        return 200;
+    }
+    bool _aiAuthorized(AsyncWebServerRequest* req){
+        const unsigned code=_aiGuard(req);
+        if(code==401){
+            auto* res=req->beginResponse(401,"application/json","{\"error\":\"unauthorized\"}");
+            res->addHeader("WWW-Authenticate","Basic realm=\"FAN Controller\"");
+            res->addHeader("Cache-Control","no-store");req->send(res);return false;
+        }
+        if(code!=200){_aiError(req,code);return false;}
+        return true;
+    }
+    static bool _aiDecimal(const String& s,uint32_t& out){
+        return ai_cfg::parseRevision(s.c_str(),s.length(),out);
+    }
+    static bool _aiEpoch(AsyncWebServerRequest* req){
+        uint32_t v=0;
+        return req->hasHeader("X-AI-Epoch")&&_aiDecimal(req->getHeader("X-AI-Epoch")->value(),v)&&v==ai_cfg::apiEpoch();
+    }
+    unsigned _aiWriteGuard(AsyncWebServerRequest* req) const{
+        if(!ai_cfg::apiWritesEnabled())return 503;
+        if(req->contentLength()>ai_cfg::kApiWriteMax)return 413;
+        if(!req->contentLength())return 400;
+        if(req->contentType()!="application/json")return 415;
+        if(!_aiEpoch(req))return 409;
+        uint32_t rev;
+        return req->hasHeader("X-AI-Revision")&&_aiDecimal(req->getHeader("X-AI-Revision")->value(),rev)?200:400;
+    }
+    static void _aiTicket(AsyncWebServerRequest* req,uint32_t ticket){
+        char out[100];snprintf(out,sizeof(out),"{\"ticket\":%lu,\"epoch\":%lu,\"status\":\"queued\"}",
+            (unsigned long)ticket,(unsigned long)ai_cfg::apiEpoch());
+        _aiReply(req,202,out);
+    }
+    void _installAiRoutes(){
+        _server.on("/api/ai/config",HTTP_GET,[this](AsyncWebServerRequest* req){
+            if(!_aiAuthorized(req))return;
+            uint32_t id=0;const unsigned code=ai_cfg::apiRead(id);
+            if(code==202)_aiTicket(req,id);else _aiError(req,code);
+        });
+        _server.on("/api/ai/config/result",HTTP_GET,[this](AsyncWebServerRequest* req){
+            if(!_aiAuthorized(req))return;
+            if(!_aiEpoch(req)){_aiError(req,409);return;}
+            uint32_t id=0;if(!req->hasParam("id")||!_aiDecimal(req->getParam("id")->value(),id)||!id){_aiError(req,400);return;}
+            String body;const unsigned code=ai_cfg::apiResult(id,body);
+            if(code==202){_aiReply(req,202,"{\"status\":\"pending\"}");return;}
+            if(!body.length()){_aiError(req,code);return;}
+            _aiReply(req,code,body);
+        });
+        _server.on("/api/ai/config",HTTP_POST,[this](AsyncWebServerRequest* req){
+            const auto owner=reinterpret_cast<uintptr_t>(req);
+            if(!_aiAuthorized(req)){ai_cfg::apiAbort(owner);return;}
+            const unsigned guard=_aiWriteGuard(req);
+            if(guard!=200){ai_cfg::apiAbort(owner);_aiError(req,guard);return;}
+            uint32_t id=0;
+            if(!ai_cfg::apiSubmit(owner,id)){ai_cfg::apiAbort(owner);_aiError(req,503);return;}
+            _aiTicket(req,id);
+        },nullptr,[this](AsyncWebServerRequest* req,uint8_t* data,size_t len,size_t index,size_t total){
+            // Never allocate or accept body before authentication and metadata checks.
+            if(_aiGuard(req)!=200||_aiWriteGuard(req)!=200)return;
+            const auto owner=reinterpret_cast<uintptr_t>(req);
+            if(total!=req->contentLength())return;
+            if(index==0){
+                uint32_t rev=0,id=0;
+                if(!_aiDecimal(req->getHeader("X-AI-Revision")->value(),rev)||
+                   ai_cfg::apiStartWrite(owner,total,rev,id)!=202)return;
+                req->onDisconnect([owner,id](){ai_cfg::apiDisconnect(owner,id);});
+            }
+            if(!ai_cfg::apiAppend(owner,data,len,index,total))ai_cfg::apiAbort(owner);
+        });
+    }
+
     /*Temperature thresholds must be finite and physically sensible: "inf"
     would pass hi > lo and silently disable the HIGH alarm and the curve.*/
     static bool _tempOk(float t){ return isfinite(t) && t >= -20.0f && t <= 100.0f; }
@@ -1133,6 +1227,8 @@ public:
             serializeJson(doc, out);
             req->send(200, "application/json", out);
         });
+
+        _installAiRoutes();
 
         _server.on("/api/config", HTTP_POST, [this](AsyncWebServerRequest* req){
             if (!_auth(req)) return;

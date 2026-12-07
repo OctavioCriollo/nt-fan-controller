@@ -28,6 +28,7 @@ include/secrets.h.example and fill in real values.*/
 #include "config-NT.h"
 #include "web-NT.h"
 #include "ai-config-runtime.h"
+#include "ai-config-api-runtime.h"
 
 #define FW_VERSION "6.0"
 /*MQTT client id and topics are built at boot from NVS config
@@ -292,6 +293,7 @@ void setup(){
 
   /*Item H: web portal (station or AP-rescue mode). Status callback
   copies live values under the state mutex.*/
+  ai_cfg::apiInit();
   webPortal.begin(configStore, [](JsonDocument& doc){
     if(xSemaphoreTake(stateMutex, pdMS_TO_TICKS(500)) == pdTRUE){
       doc["temp"]      = temp1.temperature();   /*cached: no OneWire here*/
@@ -552,6 +554,7 @@ void loop() {
   }
   ai_cfg::diagnosticsTick();   /* two bounded, non-secret samples; no stateMutex */
   webPortal.handle();
+  ai_cfg::apiTick();   /* one serialized AI job, outside control mutex */
   current_time = millis();
   if (apRescueMode){
     /*Non-blocking STA recovery (item A3): kick a fresh association every

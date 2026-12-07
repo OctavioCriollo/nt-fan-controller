@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FAN Controller | Mobile navigation reference</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b111f;color:#e6edf7;font-family:system-ui,sans-serif}.prototype{max-width:680px;margin:0 auto;padding:8px;border-radius:16px;background:#0b111f}.header{display:flex;align-items:center;gap:12px;padding:4px;margin-bottom:16px}.logo{width:44px;height:44px;flex:0 0 44px;border-radius:12px;background:#2563eb;color:white;display:grid;place-items:center}.logo svg{width:24px;height:24px}.brand{min-width:0}.brand h1{font-size:18px;line-height:1.25;margin:0;font-weight:650}.brand p{font-size:11px;color:#8896ac;margin:0}.online{margin-left:auto;display:flex;align-items:center;gap:4px;color:#8896ac;font-size:11px;white-space:nowrap}.dot{width:8px;height:8px;border-radius:50%;background:#4ade80}.tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:#141d30;border-radius:12px;padding:4px}.tab{font:inherit;min-width:0;border:0;border-radius:8px;color:#8896ac;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px 0;cursor:pointer;min-height:60px}.tab svg{width:20px;height:20px;flex-shrink:0}.tab span{font-size:11px;line-height:1.2;white-space:nowrap}.tab[aria-pressed=true]{background:#19364e;color:#38bdf8}.tab:focus-visible{outline:2px solid #38bdf8;outline-offset:-2px}@media(max-width:350px){.tab span{font-size:9px}.header{gap:8px}.brand h1{font-size:16px}}
+</style></head><body><main class="prototype" aria-label="Design reference, not connected to an ESP32">
+<header class="header"><div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" x2="22" y1="12" y2="12" />
+  <line x1="12" x2="12" y1="2" y2="22" />
+  <path d="m20 16-4-4 4-4" />
+  <path d="m4 8 4 4-4 4" />
+  <path d="m16 4-4 4-4-4" />
+  <path d="m8 20 4-4 4 4" /></svg></div><div class="brand"><h1>FAN Controller</h1><p>POWER · COOLING</p></div><div class="online"><span class="dot"></span>Online</div></header>
+<nav class="tabs" aria-label="Dashboard navigation"><button type="button" class="tab" data-tab="tele" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 14 4-4" />
+  <path d="M3.34 19a10 10 0 1 1 17.32 0" /></svg><span>Telemetry</span></button>
+<button type="button" class="tab" data-tab="ctrl" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="4" y1="21" y2="14" />
+  <line x1="4" x2="4" y1="10" y2="3" />
+  <line x1="12" x2="12" y1="21" y2="12" />
+  <line x1="12" x2="12" y1="8" y2="3" />
+  <line x1="20" x2="20" y1="21" y2="16" />
+  <line x1="20" x2="20" y1="12" y2="3" />
+  <line x1="2" x2="6" y1="14" y2="14" />
+  <line x1="10" x2="14" y1="8" y2="8" />
+  <line x1="18" x2="22" y1="16" y2="16" /></svg><span>Control</span></button>
+<button type="button" class="tab" data-tab="net" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="8" x="2" y="14" rx="2" />
+  <path d="M6.01 18H6" />
+  <path d="M10.01 18H10" />
+  <path d="M15 10v4" />
+  <path d="M17.84 7.17a4 4 0 0 0-5.66 0" />
+  <path d="M20.66 4.34a8 8 0 0 0-11.31 0" /></svg><span>Network</span></button>
+<button type="button" class="tab" data-tab="alarms" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+  <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg><span>Alarms</span></button>
+<button type="button" class="tab" data-tab="ai" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z" />
+  <path d="M9 13a4.5 4.5 0 0 0 3-4" />
+  <path d="M6.003 5.125A3 3 0 0 0 6.401 6.5" />
+  <path d="M3.477 10.896a4 4 0 0 1 .585-.396" />
+  <path d="M6 18a4 4 0 0 1-1.967-.516" />
+  <path d="M12 13h4" />
+  <path d="M12 18h6a2 2 0 0 1 2 2v1" />
+  <path d="M12 8h8" />
+  <path d="M16 8V5a2 2 0 0 1 2-2" />
+  <circle cx="16" cy="13" r=".5" />
+  <circle cx="18" cy="3" r=".5" />
+  <circle cx="20" cy="21" r=".5" />
+  <circle cx="20" cy="8" r=".5" /></svg><span>AI</span></button>
+<button type="button" class="tab" data-tab="dev" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="16" height="16" x="4" y="4" rx="2" />
+  <rect width="6" height="6" x="9" y="9" rx="1" />
+  <path d="M15 2v2" />
+  <path d="M15 20v2" />
+  <path d="M2 15h2" />
+  <path d="M2 9h2" />
+  <path d="M20 15h2" />
+  <path d="M20 9h2" />
+  <path d="M9 2v2" />
+  <path d="M9 20v2" /></svg><span>Device</span></button></nav></main>
+<script>const tabs=[...document.querySelectorAll(".tab")];tabs.forEach(button=>button.addEventListener("click",()=>{tabs.forEach(tab=>tab.setAttribute("aria-pressed",String(tab===button)));}));</script>
+</body></html>

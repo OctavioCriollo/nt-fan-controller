@@ -23,6 +23,11 @@ jobs:
             ~/.cache/pip
           key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
 
+      - name: Test portal streaming on host
+        run: |
+          g++ -std=c++11 -Wall -Wextra -Werror -Iinclude tests/portal_chunk_stream_test.cpp -o /tmp/portal_stream_test
+          /tmp/portal_stream_test include/web-NT.h
+
       - name: Install PlatformIO
         run: pip install platformio
 

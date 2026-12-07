@@ -39,6 +39,7 @@ Design notes:
 #include <ArduinoJson.h>
 #include <esp_mac.h>
 #include "config-NT.h"
+#include "portal-chunk-stream.h"
 
 static const char PORTAL_HTML[] PROGMEM = R"HTML(
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
@@ -951,33 +952,46 @@ private:
         return s;
     }
 
-    String _renderPortal(){
-        /*Reserve up front: the replacements below must not realloc the ~55 KB
-        string mid-build (that momentarily doubles the heap and fails once
-        MQTT/TLS have fragmented it). Reserve first, then fill the buffer.*/
-        String page;
-        page.reserve(sizeof(PORTAL_HTML) + 4096);   /*page size + margin for the %-token expansions; sizeof auto-tracks growth so it never goes stale*/
-        page = FPSTR(PORTAL_HTML);
-        page.replace("%WIFISSID%",   _esc(_store->cfg.wifiSsid));
-        page.replace("%MQTTSERVER%", _esc(_store->cfg.mqttServer));
+    // Per-request immutable replacement snapshot; never copy PORTAL_HTML to
+    // an Arduino String (64 KiB limit on this board). Each response owns its
+    // state, so concurrent clients and disconnected requests are independent.
+    struct PortalRenderState {
+        static constexpr size_t Count = 27;
+        String values[Count];
+        PortalToken tokens[Count] = {};
+        size_t used = 0;
+        PortalChunkStream stream{PORTAL_HTML, sizeof(PORTAL_HTML) - 1, tokens, Count};
+
+        void add(const char* name, String value) {
+            if (used >= Count) return;
+            values[used] = std::move(value);
+            tokens[used] = {name, values[used].c_str(), values[used].length()};
+            ++used;
+        }
+    };
+
+    std::shared_ptr<PortalRenderState> _portalState(){
+        auto state = std::make_shared<PortalRenderState>();
+        state->add("%WIFISSID%",   _esc(_store->cfg.wifiSsid));
+        state->add("%MQTTSERVER%", _esc(_store->cfg.mqttServer));
         /*Security card + factory-password reminder flags (JS FACTORY/APFACTORY).*/
         {
             bool fac = _store->factoryCreds(), apf = _store->apFactory();
-            page.replace("%APSSID%",    _esc(_store->apSsidOrDefault().c_str()));
-            page.replace("%FACTORY%",   fac ? "1" : "0");
-            page.replace("%APFACTORY%", apf ? "1" : "0");
-            page.replace("%SECCLS%",    (fac || apf) ? "warn" : "ok");
-            page.replace("%SECTXT%",    (fac && apf) ? "Factory" : fac ? "Portal default" :
+            state->add("%APSSID%",    _esc(_store->apSsidOrDefault().c_str()));
+            state->add("%FACTORY%",   fac ? "1" : "0");
+            state->add("%APFACTORY%", apf ? "1" : "0");
+            state->add("%SECCLS%",    (fac || apf) ? "warn" : "ok");
+            state->add("%SECTXT%",    (fac && apf) ? "Factory" : fac ? "Portal default" :
                                         apf ? "AP default" : "Custom");
         }
-        page.replace("%MQTTPORT%",   String(_store->cfg.mqttPort));
-        page.replace("%MQTTUSER%",   _esc(_store->cfg.mqttUser));
-        page.replace("%HIGHTEMP%",   String(_store->cfg.highTemp, 1));
-        page.replace("%LOWTEMP%",    String(_store->cfg.lowTemp, 1));
-        page.replace("%TEMPHYST%",   String(_store->cfg.tempHysteresis, 1));
-        page.replace("%PWMN%",       String(_store->cfg.pwmN, 2));
-        page.replace("%PWMP%",       String(_store->cfg.pwmP, 2));
-        page.replace("%CACERTSTATE%", _store->cfg.caCert[0] ? "Custom" : "Factory (Let&#39;s Encrypt)");
+        state->add("%MQTTPORT%",   String(_store->cfg.mqttPort));
+        state->add("%MQTTUSER%",   _esc(_store->cfg.mqttUser));
+        state->add("%HIGHTEMP%",   String(_store->cfg.highTemp, 1));
+        state->add("%LOWTEMP%",    String(_store->cfg.lowTemp, 1));
+        state->add("%TEMPHYST%",   String(_store->cfg.tempHysteresis, 1));
+        state->add("%PWMN%",       String(_store->cfg.pwmN, 2));
+        state->add("%PWMP%",       String(_store->cfg.pwmP, 2));
+        state->add("%CACERTSTATE%", _store->cfg.caCert[0] ? "Custom" : "Factory (Let&#39;s Encrypt)");
         {   /*Publish-interval presets, stored value pre-selected*/
             static const uint16_t pv[] = {1,2,5,10,30,60,120,300};
             static const char* pl[] = {"every 1 s","every 2 s","every 5 s","every 10 s",
@@ -988,15 +1002,15 @@ private:
                 if (pv[i] == _store->cfg.pubSecs) po += " selected";
                 po += ">" + String(pl[i]) + "</option>";
             }
-            page.replace("%PUBSECSOPTS%", po);
+            state->add("%PUBSECSOPTS%", po);
         }
-        page.replace("%MQTTCITY%",   _esc(_store->cfg.mqttCity));
-        page.replace("%MQTTSITE%",   _esc(_store->cfg.mqttSite));
+        state->add("%MQTTCITY%",   _esc(_store->cfg.mqttCity));
+        state->add("%MQTTSITE%",   _esc(_store->cfg.mqttSite));
         /*Device-identity tags shown in the dashboard header so the operator
         knows which board of the fleet they are looking at (static config,
         no /api/status change needed).*/
-        page.replace("%MQTTOPER%",   _store->cfg.mqttOperator);
-        page.replace("%MQTTSUBSYS%", _store->cfg.mqttSubsystem);
+        state->add("%MQTTOPER%",   _store->cfg.mqttOperator);
+        state->add("%MQTTSUBSYS%", _store->cfg.mqttSubsystem);
         /*Client ID = site-MAC, the same value the main builds for the MQTT
         client; the MAC makes it the unique device identity.*/
         /*Factory MAC from eFuse (same source as the main), so the portal's
@@ -1010,21 +1024,21 @@ private:
         String _siteId = String(_store->cfg.mqttSite) + "-" + String(_mn);
         /*Client ID = site-MAC (site keeps its typed case, MAC uppercase); no
         subsystem here because it already lives in the topic path.*/
-        page.replace("%CLIENTID%", _siteId);
+        state->add("%CLIENTID%", _siteId);
         /*Raw MAC (colon form) shown read-only in the Device tab.*/
-        page.replace("%MAC%", String(_mc));
+        state->add("%MAC%", String(_mc));
         /*Pub/sub topics shown read-only in MQTT Setup, lowercased to match the
         main's build (operator/city/site-MAC/subsystem/{telemetry,control}).*/
         String _base = String(_store->cfg.mqttOperator) + "/" + _store->cfg.mqttCity +
                        "/" + _siteId + "/" + _store->cfg.mqttSubsystem;
         _base.toLowerCase();
-        page.replace("%TOPICPUB%", _base + "/telemetry");
-        page.replace("%TOPICSUB%", _base + "/control");
+        state->add("%TOPICPUB%", _base + "/telemetry");
+        state->add("%TOPICSUB%", _base + "/control");
         /*Stored/shown capitalized; the topic lowercases them at build time.*/
         static const char* const opers[]  = {"Claro","CNT","Tigo"};
         static const char* const subsys[] = {"Power","Generador","Baterias","Seguridad"};
-        page.replace("%OPEROPTS%",   _selectOpts(opers, 3, _store->cfg.mqttOperator));
-        page.replace("%SUBSYSOPTS%", _selectOpts(subsys, 4, _store->cfg.mqttSubsystem));
+        state->add("%OPEROPTS%",   _selectOpts(opers, 3, _store->cfg.mqttOperator));
+        state->add("%SUBSYSOPTS%", _selectOpts(subsys, 4, _store->cfg.mqttSubsystem));
         /*Timezone: pick by representative city; option value = UTC offset (h).
         No DST handling (fine for Ecuador); offsets are standard time.*/
         struct Tz { float off; const char* label; };
@@ -1043,8 +1057,8 @@ private:
             if (d < 0.01f) tzOpts += " selected";
             tzOpts += ">"; tzOpts += t.label; tzOpts += "</option>";
         }
-        page.replace("%TZOPTS%", tzOpts);
-        return page;
+        state->add("%TZOPTS%", tzOpts);
+        return state;
     }
 
 public:
@@ -1060,18 +1074,10 @@ public:
         the LAN (or on the rescue AP).*/
         _server.on("/", HTTP_GET, [this](AsyncWebServerRequest* req){
             if (!_auth(req)) return;
-            /*Stream the page chunk-by-chunk from a shared String instead of
-            req->send(String), which copies the whole ~42 KB a second time.
-            This keeps the peak heap at ~1x the page (not ~2x), so a reload on
-            a fragmented heap stops intermittently returning a blank page.*/
-            auto page = std::make_shared<String>(_renderPortal());
+            auto state = _portalState();
             AsyncWebServerResponse* res = req->beginChunkedResponse("text/html",
-                [page](uint8_t* buffer, size_t maxLen, size_t index) -> size_t {
-                    size_t len = page->length();
-                    if (index >= len) return 0;
-                    size_t n = (len - index < maxLen) ? (len - index) : maxLen;
-                    memcpy(buffer, page->c_str() + index, n);
-                    return n;
+                [state](uint8_t* buffer, size_t maxLen, size_t index) -> size_t {
+                    return state->stream.read(buffer, maxLen, index);
                 });
             req->send(res);
         });

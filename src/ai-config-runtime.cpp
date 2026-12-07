@@ -105,7 +105,7 @@ unsigned apiResult(uint32_t ticket,String& body){
       statusName(r.storage),(unsigned long)r.revision,
       r.fromStorage?"saved":(r.hasConfig?"defaults":"none"));
     if(n<0||size_t(n)>=sizeof(meta)||!body.reserve(size_t(n)+r.size+24))return 503;
-    if(!body.concat(meta,size_t(n)))return 503;
+    if(!body.concat(meta,size_t(n))){body="";return 503;}
     if(config&&r.hasConfig){
         if(!body.concat(",\"config\":",10)||!body.concat(reinterpret_cast<const char*>(config),r.size)){body="";return 503;}
     }

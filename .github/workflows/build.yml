@@ -48,6 +48,8 @@ jobs:
         run: |
           g++ -std=c++11 -Wall -Wextra -Werror -Iinclude tests/ai_config_api_job_test.cpp -o /tmp/ai_config_api_job_test
           /tmp/ai_config_api_job_test
+          g++ -std=c++11 -Wall -Wextra -Werror -Iinclude tests/ai_config_http_policy_test.cpp -o /tmp/ai_config_http_policy_test
+          /tmp/ai_config_http_policy_test
 
       - name: Install PlatformIO
         run: pip install platformio

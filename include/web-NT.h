@@ -42,6 +42,7 @@ Design notes:
 #include "portal-chunk-stream.h"
 #include "ai-config-api-runtime.h"
 #include "ai-config-api-job.h"
+#include "ai-config-http-policy.h"
 
 static const char PORTAL_HTML[] PROGMEM = R"HTML(
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
@@ -964,11 +965,13 @@ private:
         _aiReply(req,code,body);
     }
     unsigned _aiGuard(AsyncWebServerRequest* req) const{
-        if(!req->authenticate("admin",_store->cfg.webPass))return 401;
-        if(req->hasHeader("Origin")&&(!req->hasHeader("Host")||
-           req->getHeader("Origin")->value()!=String("http://")+req->getHeader("Host")->value()))return 403;
-        if(!req->hasHeader("X-NT-AI")||req->getHeader("X-NT-AI")->value()!="1")return 403;
-        return 200;
+        const bool auth=req->authenticate("admin",_store->cfg.webPass);
+        if(!auth)return ai_cfg::accessPolicy(false,false,false,false);
+        const bool origin=req->hasHeader("Origin");
+        const bool same=origin&&req->hasHeader("Host")&&
+            req->getHeader("Origin")->value()==String("http://")+req->getHeader("Host")->value();
+        const bool custom=req->hasHeader("X-NT-AI")&&req->getHeader("X-NT-AI")->value()=="1";
+        return ai_cfg::accessPolicy(auth,origin,same,custom);
     }
     bool _aiAuthorized(AsyncWebServerRequest* req){
         const unsigned code=_aiGuard(req);
@@ -988,13 +991,12 @@ private:
         return req->hasHeader("X-AI-Epoch")&&_aiDecimal(req->getHeader("X-AI-Epoch")->value(),v)&&v==ai_cfg::apiEpoch();
     }
     unsigned _aiWriteGuard(AsyncWebServerRequest* req) const{
+        // Default build exits before reading any candidate metadata.
         if(!ai_cfg::apiWritesEnabled())return 503;
-        if(req->contentLength()>ai_cfg::kApiWriteMax)return 413;
-        if(!req->contentLength())return 400;
-        if(req->contentType()!="application/json")return 415;
-        if(!_aiEpoch(req))return 409;
-        uint32_t rev;
-        return req->hasHeader("X-AI-Revision")&&_aiDecimal(req->getHeader("X-AI-Revision")->value(),rev)?200:400;
+        uint32_t rev=0;
+        const bool valid=req->hasHeader("X-AI-Revision")&&_aiDecimal(req->getHeader("X-AI-Revision")->value(),rev);
+        return ai_cfg::writePolicy(true,req->contentLength(),
+            req->contentType()=="application/json",_aiEpoch(req),valid);
     }
     static void _aiTicket(AsyncWebServerRequest* req,uint32_t ticket){
         char out[100];snprintf(out,sizeof(out),"{\"ticket\":%lu,\"epoch\":%lu,\"status\":\"queued\"}",

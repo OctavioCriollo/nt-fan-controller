@@ -12,7 +12,7 @@ user "admin", password = configStore.cfg.webPass):
   POST /reboot          manual restart
 
 Layout: six client-side tabs (Telemetry / Control / Alarms / Network / Device / AI).
-Alarms mirrors existing status; AI is reserved. One PROGMEM document.
+Alarms and AI are reserved pending functional design. One PROGMEM document.
 - Telemetry polls /api/status every 2 s; Temperature Range "Set" applies the
   thresholds live via /api/thresholds (the control loop reads cfg each cycle).
 - Network/Device cards each POST their own subset to /api/config; the handler
@@ -138,7 +138,7 @@ small{color:var(--mut);font-size:.74rem}
 .bulb{display:inline-block;width:24px;height:24px;border-radius:50%;background:var(--ok);vertical-align:middle;cursor:pointer}
 .bulb.on{background:var(--bad);animation:pulse 1s infinite}
 .nav4{position:relative;height:82px;margin:5px 0 16px;isolation:isolate}.surface4{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.bulb4{position:absolute;top:8px;left:8.3333%;transform:translateX(-50%);width:40px;height:40px;border:0;border-radius:50%;background:radial-gradient(circle at 45% 40%,#fff 25%,#f4ffff 65%,#bbf7ff 100%);color:#07546b;display:grid;place-items:center;box-shadow:0 0 7px 3px #a5f3fcdd,0 0 18px 7px #22d3eeba,0 0 34px 12px #0891b255;pointer-events:none;z-index:2}.bulb4 svg{width:22px;height:22px}.buttons4{position:absolute;inset:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));z-index:3}.tab4{appearance:none;border:0;background:none;margin:0;width:100%;border-radius:0;transform:none;color:#9caec5;position:relative;min-width:0;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent}.tab4:active{transform:none}.tab4 svg{position:absolute;width:21px;height:21px;top:30px;left:50%;transform:translateX(-50%);transition:opacity .13s}.tab4 span{position:absolute;bottom:10px;left:0;right:0;text-align:center;font-size:10px;font-weight:500;white-space:nowrap}.tab4.active svg{opacity:0}.tab4.active span{color:#e0ffff;text-shadow:0 0 4px #67e8f9,0 0 12px #22d3ee,0 -4px 14px #22d3ee;font-weight:650}.tab4:focus-visible{outline:1px solid #67e8f9;border-radius:10px}@media(max-width:340px){.tab4 span{font-size:8.5px}}
-.alarm-summary{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px}.alarm-summary .lab{margin:0}
+
 .tabpane{display:none}
 .tabpane.active{display:block}
 .tabpane.stale{opacity:.5;filter:saturate(.4)}
@@ -335,7 +335,7 @@ header{justify-content:center;text-align:center}.brand{justify-content:center}.c
 </section>
 </div>
 
-<div class="tabpane" id="pane-alarms"><section><h2>Live Alarms</h2><p class="hint" id="alarmViewStatus" role="status">Waiting for live device status.</p><div class="alarm-summary"><span class="lab">Sensor</span><span id="av0">&mdash;</span><span class="lab">Temperature</span><span id="av1">&mdash;</span><span class="lab">Fan 1</span><span id="av2">&mdash;</span><span class="lab">Fan 2</span><span id="av3">&mdash;</span><span class="lab">General fan</span><span id="av4">&mdash;</span><span class="lab">Cabinet door</span><span id="av5">&mdash;</span></div><p class="hint">Alarm settings remain in Telemetry and Control.</p></section></div>
+<div class="tabpane" id="pane-alarms"><section><h2>Alarms</h2><p class="hint">Reserved for the alarm management design. Existing live alarm indicators and settings remain in Telemetry and Control.</p></section></div>
 
 <div class="tabpane" id="pane-net">
 <section>
@@ -525,7 +525,7 @@ function setPill(id,c,t,info){var k=c+'|'+t+'|'+info;if(_pill[id]===k)return;_pi
  var e=document.getElementById(id);e.className='pill '+c;e.lastChild.textContent=t;
  document.getElementById(id+'I').textContent=info;}
 function setLive(ok){if(ok===_live)return;_live=ok;   /*touch the DOM only when Online<->Offline actually flips*/
- if(!ok){setPill('wSt','','—','');setPill('mSt','','—','');alarmView(false);}   /*portal lost the device: never show a stale green*/
+ if(!ok){setPill('wSt','','—','');setPill('mSt','','—','');}   /*portal lost the device: never show a stale green*/
  document.getElementById('dot').className='dot '+(ok?'live':'dead');
  document.getElementById('connTxt').textContent=ok?'Online':'Offline';
  document.getElementById('pane-tele').classList.toggle('stale',!ok);}
@@ -800,7 +800,6 @@ function setThr(){var lo=document.getElementById('inLow').value,hi=document.getE
   thrMsg('Saved ✓ ('+LOW+'–'+HIGH+' °C)','--ok');
  }).catch(function(e){thrMsg((''+e)||'Error','--bad');});}
 var DASH_CACHE_KEY='fanDashboardStateV1',DASH_CACHE_MAX_AGE=60000;
-function alarmView(live,d){['mTS','mTA','aF1','aF2',null,'mDoor'].forEach(function(id,i){document.getElementById('av'+i).innerHTML=!live?'&mdash;':id?document.getElementById(id).innerHTML:typeof d.fanGeneral==='boolean'||d.fanGeneral===0||d.fanGeneral===1?badge(!!d.fanGeneral):'&mdash;';});document.getElementById('alarmViewStatus').textContent=live?'Live device status':'Device offline; alarm states unavailable.';}
 function renderStatus(d,appendHistory){
  if(!d||!('temp' in d))return false;   /*partial snapshot: preserve the last complete view*/
  var t=d.temp,tok=(t!=null&&!isNaN(t));
@@ -849,7 +848,6 @@ function renderStatus(d,appendHistory){
   if(an&&an.textContent!==at)an.textContent=at;}
  document.getElementById('mUp').textContent=d.uptime;
  document.getElementById('mVer').textContent='v'+d.version;
- if(appendHistory&&_live===true)alarmView(true,d);
  return true;
 }
 function saveDashboardSnapshot(d){try{

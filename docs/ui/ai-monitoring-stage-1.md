@@ -1,0 +1,11 @@
+# AI monitoring — stage 1, draft configuration workspace
+
+Base: `7917fdbc277ca224e06fd85262d0ea94720964b8` (Dimple V4 + PROGMEM streaming). Separate feature branch, no merge. This is initial UI implementation, not a running AI agent. The previously documented five-module organization is preserved: AI Engine, Monitoring Profile, Knowledge & Context, AI Memory, AI Analysis.
+
+Stage 1: five actual sections in the served portal; provider/model and routing draft, multilingual profile, knowledge fields, Cloud/LAN/On-device choices with conditional fields, 3/5/10 interaction limits and 4/8 KiB textual estimator, read-only JSON preview in the current browser. No persistence, network requests, secret inputs, model fetching, inference, memory service or output control. Disabled Test/Save/Run actions explicitly communicate this. The visual memory reference remains in ai-memory.html; stage 1 adapts it to the real portal layout and is not a pixel-parity claim. No dynamic model catalog yet.
+
+Stage 2: decide secure management transport (portal is HTTP), authenticated and CSRF-protected config endpoints, bounded validation, separate AI NVS namespace and credential strategy, no secrets in HTML/logs. Test migration and reset semantics. Do not accept real credentials over plaintext HTTP.
+
+Stage 3: compare isolated HTTPS direct vs gateway; choose transport with measurements under MQTT/TLS and control task, use a worker with deadlines and bounded buffers; provider-neutral request/response schema, model discovery with safe custom IDs, manual advisory analysis, no actuation. Stage 4: bounded RAM memory ring and Cloud/LAN API with scoped device auth, no service-role keys, offline policy; tests for eviction, invalid data, disconnect and retries. Stage 5: browser, CI, real board and virtual lab tests; release only with explicit owner approval. No payment or external provisioning.
+
+Checks performed in this commit: server code before/after raw template unchanged, token sequence unchanged. Browser rendering, CI build, actual heap and physical tests pending. Existing control, MQTT, configuration, OTA and alarms behavior unchanged by source comparison.

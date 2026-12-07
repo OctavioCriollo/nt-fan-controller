@@ -240,6 +240,9 @@ button:hover{filter:brightness(1.08)}
 @media(max-width:520px){.grid{grid-template-columns:1fr}.span2{grid-column:auto}.fgrid{grid-template-columns:1fr}
 .metric .val{font-size:1.45rem}
 header{justify-content:center;text-align:center}.brand{justify-content:center}.conn{margin:0 auto}.tags{justify-content:center}}
+
+/* AI monitoring draft workspace, scoped to its own pane. */
+#pane-ai .ai-module{margin-top:12px}#pane-ai .ai-mark{display:inline-grid;place-items:center;color:var(--accent);background:var(--card2);border-radius:7px;width:28px;height:28px;font-size:.78rem;margin-right:7px}#pane-ai label:not(.aim-mode):not(.aim-check){display:block;margin:12px 0 5px;color:var(--mut);font-size:.82rem}#pane-ai input:not([type=radio]):not([type=checkbox]),#pane-ai select,#pane-ai textarea{width:100%;max-width:100%;min-width:0;background:var(--bg2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit;box-sizing:border-box}#pane-ai textarea{resize:vertical}#pane-ai .aim-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}#pane-ai .aim-mode{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;background:var(--bg2);border:1px solid var(--line);border-radius:9px;cursor:pointer;text-align:center;min-width:0}#pane-ai .aim-mode:has(input:checked){border-color:var(--accent);background:var(--card2)}#pane-ai .aim-mode svg{width:25px;height:25px;fill:none;stroke:var(--accent);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}#pane-ai .aim-mode:nth-child(2) svg{stroke:var(--ok)}#pane-ai .aim-mode:nth-child(3) svg{stroke:var(--warn)}#pane-ai .aim-mode small{color:var(--mut);font-size:.66rem}#pane-ai .aim-mode b{font-size:.78rem}#pane-ai .aim-mode input,#pane-ai .aim-check input{width:auto;accent-color:var(--accent)}#pane-ai .aim-check{display:flex;align-items:center;gap:8px;margin:12px 0}#pane-ai [hidden]{display:none!important}#pane-ai button{margin-top:10px}#pane-ai button:disabled{opacity:.5;cursor:not-allowed}#pane-ai pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg2);padding:12px;border-radius:8px;font-size:.72rem}
 </style></head><body><div class="wrap">
 <header>
 <div class="brand">
@@ -416,7 +419,43 @@ header{justify-content:center;text-align:center}.brand{justify-content:center}.c
 </section>
 </div>
 
-<div class="tabpane" id="pane-ai"><section><h2>AI</h2><p class="hint">Reserved for future AI functions. No AI inference or control is enabled.</p></section></div>
+<div class="tabpane" id="pane-ai">
+<section class="ai-intro"><h2>AI Monitoring</h2><p class="hint">Configuration workspace &middot; Stage 1. Draft only; no credentials, inference, network requests or persistent configuration. AI will be advisory only.</p></section>
+<section class="ai-module"><h2><span class="ai-mark">01</span> AI Engine</h2><p class="hint">One active engine in the future. Provider and model identifiers are draft inputs, not verified availability.</p>
+<label for="aim-provider">Provider</label><select id="aim-provider"><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="google">Google</option><option value="deepseek">DeepSeek</option><option value="compatible">Compatible gateway</option></select>
+<label for="aim-model">Model identifier</label><input id="aim-model" maxlength="120" placeholder="Model identifier">
+<label for="aim-route">Connection architecture</label><select id="aim-route"><option value="undecided">To be evaluated</option><option value="gateway">AI Gateway</option><option value="direct">Direct HTTPS</option></select>
+<p class="hint">Credential entry and Test Connection are disabled until authenticated transport and backend validation are implemented.</p><button type="button" disabled>Test connection</button></section>
+<section class="ai-module"><h2><span class="ai-mark">02</span> Monitoring Profile</h2>
+<label for="aim-name">Assistant name</label><input id="aim-name" maxlength="64" placeholder="Monitoring assistant">
+<label for="aim-objectives">Objectives and scope</label><textarea id="aim-objectives" maxlength="1024" rows="3" placeholder="What should the assistant monitor?"></textarea>
+<label for="aim-instructions">Instructions</label><textarea id="aim-instructions" maxlength="2048" rows="4" placeholder="Responsibilities, limitations and response style"></textarea>
+<label for="aim-language">Response language</label><select id="aim-language"><option value="en">English</option><option value="es">Español</option><option value="auto">Automatic</option></select></section>
+<section class="ai-module"><h2><span class="ai-mark">03</span> Knowledge &amp; Context</h2>
+<label for="aim-equipment">Equipment and monitored channels</label><textarea id="aim-equipment" maxlength="1024" rows="3" placeholder="Equipment, sensors, channel descriptions and units"></textarea>
+<label for="aim-context">Technical specifications and context</label><textarea id="aim-context" maxlength="2048" rows="4" placeholder="Static reference notes; never enter secrets"></textarea></section>
+<section class="ai-module"><h2><span class="ai-mark">04</span> AI Memory</h2><p class="hint">Select a proposed primary memory. Remote services are not connected. On-device memory is a design target, not active storage.</p>
+<div class="aim-modes" role="group" aria-label="Primary memory">
+<label class="aim-mode"><input type="radio" name="aim-memory" value="cloud" checked><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 16a4 4 0 0 0-.6-8A7 7 0 0 0 6 10a4 4 0 0 0 0 8h14"/></svg><b>Cloud</b><small>Supabase</small></label>
+<label class="aim-mode"><input type="radio" name="aim-memory" value="lan"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01"/></svg><b>LAN</b><small>Local server</small></label>
+<label class="aim-mode"><input type="radio" name="aim-memory" value="device"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v2m6-2v2M9 20v2m6-2v2M2 9h2m-2 6h2M20 9h2m-2 6h2"/></svg><b>On-device</b><small>Bounded RAM</small></label>
+</div><div id="aim-remote"><label for="aim-endpoint">Proposed memory endpoint (no credentials)</label><input id="aim-endpoint" maxlength="180" placeholder="https://memory.example.invalid"><label for="aim-namespace">Device namespace</label><input id="aim-namespace" maxlength="64" placeholder="Device identifier"><label for="aim-context-budget">Retrieved context cap (KiB)</label><input type="number" id="aim-context-budget" min="1" max="8" value="4"><label class="aim-check"><input type="checkbox" id="aim-fallback" checked> Allow on-device fallback</label><button type="button" disabled>Test memory connection</button></div>
+<div id="aim-local"><label for="aim-count">Maximum interactions</label><select id="aim-count"><option value="3">3</option><option value="5" selected>5</option><option value="10">10</option></select><label for="aim-budget">Text byte budget (KiB)</label><select id="aim-budget"><option value="4">4</option><option value="8">8</option></select><p class="hint" id="aim-estimate" aria-live="polite"></p></div>
+</section>
+<section class="ai-module"><h2><span class="ai-mark">05</span> AI Analysis</h2><p class="hint">Manual, read-only analysis will be the first functional milestone. Automatic analysis and any control of outputs are not enabled.</p><button type="button" disabled>Run analysis</button><p class="hint">No analysis has run.</p><button type="button" id="aim-preview">Preview configuration draft</button><pre id="aim-draft" hidden aria-live="polite"></pre><button type="button" disabled>Save configuration</button><p class="hint">Preview stays in this page. Reload discards it. Never enter sensitive data.</p></section>
+</div>
+<script>
+(function(){
+"use strict";
+var by=function(id){return document.getElementById("aim-"+id);};
+var modes=document.querySelectorAll('input[name="aim-memory"]');
+function mode(){var m=document.querySelector('input[name="aim-memory"]:checked');return m?m.value:"cloud";}
+function update(){var remote=mode()!=="device";by("remote").hidden=!remote;by("local").hidden=remote&&!by("fallback").checked;var n=Number(by("count").value),k=Number(by("budget").value);by("estimate").textContent="Text only: "+k+" KiB maximum, "+n+" interactions; average budget "+Math.floor(k*1024/n)+" bytes per interaction. Metadata and TLS extra.";}
+function val(id){return by(id).value;}
+function preview(){var m=mode(),remote=m!=="device",fallback=remote&&by("fallback").checked;var memory={primary:m};if(remote){memory.endpoint=val("endpoint");memory.namespace=val("namespace");memory.contextKiB=Math.min(8,Math.max(1,Number(val("context-budget"))||4));memory.fallback=fallback;}if(!remote||fallback){memory.maxInteractions=Number(val("count"));memory.textKiB=Number(val("budget"));}var draft={status:"draft-only",engine:{provider:val("provider"),model:val("model"),route:val("route")},profile:{name:val("name"),objectives:val("objectives"),instructions:val("instructions"),language:val("language")},knowledge:{equipment:val("equipment"),context:val("context")},memory:memory,analysis:{enabled:false,policy:"manual-read-only"}};by("draft").textContent=JSON.stringify(draft,null,2);by("draft").hidden=false;}
+modes.forEach(function(r){r.addEventListener("change",update);});["fallback","count","budget"].forEach(function(k){by(k).addEventListener("change",update);});by("preview").addEventListener("click",preview);update();
+})();
+</script>
 
 </div>
 

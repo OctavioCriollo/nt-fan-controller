@@ -6,6 +6,12 @@
 
 [Interactive HTML/CSS/JS prototype](mobile-navigation.html) — download the HTML and open it in any browser. No internet, dependencies, or ESP32 connection required. Clicking a tab only changes its selected appearance. The Online indicator is illustrative.
 
+## Approved animated design — Dimple V4
+
+**Preferred visual reference:** [V4 design contract and ESP32 resource analysis](dimple-v4.md) · [interactive prototype](dimple-v4.html) · [static preview](dimple-v4.svg).
+
+The flat navigation above is retained as the earlier reference; the approved V4 supersedes its visual treatment.
+
 ## Exact icon selection and order
 
 | Position | Label | Lucide SVG | Purpose | Existing tab key |

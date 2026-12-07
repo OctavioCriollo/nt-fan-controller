@@ -21,3 +21,6 @@ Owner requested AI dropdowns match Device. Removed AI select from the scoped fie
 
 ## Heading icon consistency
 Owner requested replacement of numeric AI section markers 01–05 with functional icons using the Device header design. Replaced markers with inline SVGs for engine/chip, profile/clipboard, knowledge/book, memory/database and analysis/chart; removed obsolete ai-mark style. All five headings use existing shared section>h2 and section>h2 svg rules (.95rem, 16×16px cyan filled SVG, 8px gap, vertically centered). No custom icon badges or added dependencies. Device markup, template token sequence and application behavior unchanged. Browser and physical validation pending.
+
+## Icon refinement
+Owner requested a cleaner book and a less generic analysis icon. Knowledge uses a symmetric open book with no tiny internal lines. AI Analysis uses a magnifier with a signal trace, representing diagnostics. Same 16px cyan header styling, no layout or functionality change. Visual confirmation pending.

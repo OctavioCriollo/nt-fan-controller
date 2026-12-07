@@ -12,12 +12,11 @@
   <line x1="20" x2="20" y1="12" y2="3" />
   <line x1="2" x2="6" y1="14" y2="14" />
   <line x1="10" x2="14" y1="8" y2="8" />
-  <line x1="18" x2="22" y1="16" y2="16" /></g><text x="99.75" y="124" text-anchor="middle" font-size="11" fill="#8896ac">Control</text><g transform="translate(148.25 88) scale(.833333)" stroke="#8896ac" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="8" x="2" y="14" rx="2" />
-  <path d="M6.01 18H6" />
-  <path d="M10.01 18H10" />
-  <path d="M15 10v4" />
-  <path d="M17.84 7.17a4 4 0 0 0-5.66 0" />
-  <path d="M20.66 4.34a8 8 0 0 0-11.31 0" /></g><text x="158.25" y="124" text-anchor="middle" font-size="11" fill="#8896ac">Network</text><g transform="translate(206.75 88) scale(.833333)" stroke="#8896ac" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+  <line x1="18" x2="22" y1="16" y2="16" /></g><text x="99.75" y="124" text-anchor="middle" font-size="11" fill="#8896ac">Control</text><g transform="translate(148.25 88) scale(.833333)" stroke="#8896ac" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="16" y="16" width="6" height="6" rx="1" />
+  <rect x="2" y="16" width="6" height="6" rx="1" />
+  <rect x="9" y="2" width="6" height="6" rx="1" />
+  <path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3" />
+  <path d="M12 12V8" /></g><text x="158.25" y="124" text-anchor="middle" font-size="11" fill="#8896ac">Network</text><g transform="translate(206.75 88) scale(.833333)" stroke="#8896ac" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
   <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></g><text x="216.75" y="124" text-anchor="middle" font-size="11" fill="#8896ac">Alarms</text><rect x="246" y="76" width="58.5" height="60" rx="8" fill="#19364e"/><g transform="translate(265.25 88) scale(.833333)" stroke="#38bdf8" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z" />
   <path d="M9 13a4.5 4.5 0 0 0 3-4" />
   <path d="M6.003 5.125A3 3 0 0 0 6.401 6.5" />

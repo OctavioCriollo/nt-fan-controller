@@ -24,3 +24,6 @@ Owner requested replacement of numeric AI section markers 01–05 with functiona
 
 ## Icon refinement
 Owner requested a cleaner book and a less generic analysis icon. Knowledge uses a symmetric open book with no tiny internal lines. AI Analysis uses a magnifier with a signal trace, representing diagnostics. Same 16px cyan header styling, no layout or functionality change. Visual confirmation pending.
+
+## Owner-selected icons
+Owner selected K3 (technical open book) for Knowledge & Context, A2 (neural-node magnifier) for AI Analysis and reassigned A3 (AI-lettered microchip) to AI Engine. Exact proposed SVG geometry retained with shared accent variable and 16px header sizing/8px spacing. Replaced only three SVG contents; other markup, CSS, JS and firmware behavior unchanged. Physical and CI verification of this revision pending.

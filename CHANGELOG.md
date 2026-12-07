@@ -35,6 +35,21 @@ versions follow the `v*` release tags (each tag publishes a flashable
   address, broker state), driven by the existing 2 s status poll.
 
 ### Security
+- **Device → Security card**: portal login (moved out of Device Info) and
+  **WiFi AP Setup** — the rescue AP now has its own SSID/password, no longer
+  the portal password. Passwords 8–63 printable characters; the AP password
+  must differ from the portal password.
+- **Factory credentials** (public, manual-documented): AP `NT-FAN-XXXX`
+  (MAC tail) / `ntfan-setup`, portal `admin` / `ntfan-admin`. While a factory
+  password is in use the portal shows a reminder; changing them is
+  *temporarily optional* during the test campaign (forced first-login change
+  to be re-enabled before field deployment). Devices on the pre-6.1 portal
+  default are flagged too.
+- **Factory reset**: hold BOOT 10 s while running.
+- Network: "WiFi Setup" renamed **WiFi Client Setup** (it always configures
+  the router the device joins, in both modes).
+- NVS strings are HTML-escaped in the portal; portal password buffer
+  enlarged to 63 chars (a valid long password was silently truncated).
 - Portal POSTs (config, relays, reboot, OTA upload chunks) reject requests
   whose `Origin` is not the device itself (CSRF guard; 403).
 - `/api/status` now requires the portal login (it exposed door state and
@@ -49,6 +64,8 @@ versions follow the `v*` release tags (each tag publishes a flashable
   one could be written to an already-closed socket. The loop now runs every
   pass (verified on hardware: 0 reconnects at 1 min; `/control` messages are
   delivered immediately).
+- PWM duty applied with float precision (Arduino `map()` truncated it to
+  1 % steps, so 65.97 % ran as 65 %).
 - TLS handshake capped at 10 s (core default 120 s exceeded the 30 s
   watchdog and could cause reboot loops against a stalled broker).
 - Offline detection now shows within ~5–7 s (bounded requests, no more

@@ -67,7 +67,8 @@ controls. Works in station mode and in the rescue AP.
 - **Network** — WiFi and MQTT settings, each with its own save-and-restart;
   read-only client ID and pub/sub topics.
 - **Device** — operator / city / site / subsystem identity, timezone, MAC,
-  portal password and **Firmware OTA** with upload progress.
+  **Security** (portal password, WiFi AP SSID/password) and **Firmware OTA**
+  with upload progress.
 
 ## Control math
 
@@ -164,17 +165,31 @@ Multipurpose plug-and-play IoT PCB (Network Telemetrix): −48 VDC (telecom) or
 ## Getting started
 
 ```bash
-cp include/secrets.h.example include/secrets.h   # first-boot defaults (WiFi/MQTT/portal)
+cp include/secrets.h.example include/secrets.h   # first-boot defaults (WiFi/MQTT)
 pio run -t upload                          # first flash over USB
 ```
 
 After the first boot everything is managed from the portal:
 
-1. If the configured WiFi is unreachable the board raises the
-   **`FanController-Setup`** access point → portal at `http://192.168.4.1`.
-2. On your LAN: `http://fan-controller.local` (HTTP Basic auth, `admin` +
-   configurable password).
-3. Subsequent updates: **Device → Firmware OTA** → upload the CI-built `.bin`.
+1. If the configured WiFi is unreachable the board raises its rescue access
+   point **`NT-FAN-XXXX`** (last 4 hex digits of the MAC) → portal at
+   `http://192.168.4.1`.
+2. On your LAN: `http://fan-controller.local` (HTTP Basic auth, user `admin`).
+3. Set your own credentials in **Device → Security** (portal password and
+   WiFi AP SSID/password; they must differ). Until then the portal shows a
+   reminder.
+4. Subsequent updates: **Device → Firmware OTA** → upload the CI-built `.bin`.
+
+**Factory credentials** (public, like any networking gear):
+
+| | User / SSID | Password |
+| --- | --- | --- |
+| Rescue AP | `NT-FAN-XXXX` | `ntfan-setup` |
+| Portal | `admin` | `ntfan-admin` |
+
+**Factory reset:** hold the ESP32 module's **BOOT** button for 10 s *while the
+firmware is running* (not at power-up, which enters the flash bootloader).
+All settings return to defaults and the factory credentials above apply.
 
 > NVS wins over `secrets.h` after the first save — the compile-time values are
 > first-boot defaults only.

@@ -34,6 +34,11 @@ include/secrets.h.example and fill in real values.*/
 #define MQTT_RETRY_MS 15000   /*min gap between MQTT/TLS reconnect attempts*/
 #define WIFI_BOOT_ATTEMPTS 10 /*~10 s STA association window at boot (was 5)*/
 #define AP_RESCUE_RETRY_MS 180000 /*retry STA every 3 min while in AP rescue*/
+/*Factory reset: hold the module's BOOT button (GPIO0, active LOW) for 10 s
+while the firmware is RUNNING. (Held at power-up it selects the ROM download
+mode instead.) Board v3.x only: on v2 boards GPIO0 carried FAN2's tach.*/
+#define FACTORY_RESET_PIN GPIO_NUM_0
+#define FACTORY_RESET_MS  10000
 /*SNTP time sync (real timestamps). The UTC offset is per-site and lives in
 NVS config (configStore.cfg.tzOffset, hours) editable from the portal.
 Applied whenever WiFi comes up; nowIso8601() in the sensor library reads
@@ -138,9 +143,12 @@ const char* activeCaCert(){
 
 void setup(){
   serial_setup(115200);
+  pinMode(FACTORY_RESET_PIN, INPUT_PULLUP);   /*BOOT button, polled in loop()*/
 
   /*Item G: runtime config from NVS (compile-time defaults on first boot)*/
   configStore.load();
+  if (configStore.factoryCreds())
+    Serial.println("\nSECURITY: factory portal password in use (change recommended: Device > Security)");
   ssid          = configStore.cfg.wifiSsid;
   password      = configStore.cfg.wifiPass;
   mqtt_server   = configStore.cfg.mqttServer;
@@ -221,9 +229,11 @@ void setup(){
     a router that comes up late (e.g. after a power cut) reconnects us
     automatically instead of stranding the device on its own AP forever.*/
     WiFi.mode(WIFI_AP_STA);
-    WiFi.softAP("FanController-Setup", configStore.cfg.webPass);
-    Serial.printf("\nAP RESCUE MODE: SSID FanController-Setup, http://%s/\n",
-                  WiFi.softAPIP().toString().c_str());
+    /*Own AP credentials (Device > Security), no longer the portal password.*/
+    String apSsid = configStore.apSsidOrDefault();
+    WiFi.softAP(apSsid.c_str(), configStore.cfg.apPass);
+    Serial.printf("\nAP RESCUE MODE: SSID %s, http://%s/\n",
+                  apSsid.c_str(), WiFi.softAPIP().toString().c_str());
   } 
 
   /*Apply the saved relay mapping (NVS) before the first writes, so each alarm
@@ -524,6 +534,19 @@ void controlTask(void*){
 
 void loop() {
   esp_task_wdt_reset();
+  /*Factory reset (checked before the rescue-mode early return, so it also
+  works in AP mode): BOOT held LOW continuously for FACTORY_RESET_MS.*/
+  {
+    static ulong bootHeldSince = 0;
+    if (digitalRead(FACTORY_RESET_PIN) == LOW){
+      if (!bootHeldSince){ bootHeldSince = millis(); Serial.println("\nBOOT held: factory reset in 10 s (release to cancel)"); }
+      else if (millis() - bootHeldSince >= FACTORY_RESET_MS){
+        Serial.println("\nFACTORY RESET: restoring defaults and rebooting");
+        configStore.factoryReset();
+        ESP.restart();
+      }
+    } else bootHeldSince = 0;
+  }
   webPortal.handle();
   current_time = millis();
   if (apRescueMode){

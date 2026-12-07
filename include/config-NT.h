@@ -12,11 +12,24 @@ ESP32 NVS partition via Preferences.
 ==========================================================================*/
 #pragma once
 #include <Preferences.h>
+#include <esp_mac.h>
 #include "secrets.h"
 
 #ifndef WEB_ADMIN_PASS
 #define WEB_ADMIN_PASS "changeme"
 #endif
+
+/*Factory credentials (public, documented in the installer manual, like any
+networking gear). Changing them is OPTIONAL — TEMPORARILY, during the test
+campaign (owner's decision, 2026-12-06): while either is still a factory
+value the portal shows a reminder (banner + Security pill), it never blocks.
+TODO before field deployment: re-enable the forced first-login change of the
+portal password (ETSI EN 303 645 / UK PSTI accept a shared password only in
+the factory-default state).
+WEB_ADMIN_PASS is the pre-6.1 portal default: devices still on it are
+treated as factory too. The BOOT button held 10 s restores these values.*/
+#define FACTORY_WEB_PASS "ntfan-admin"
+#define FACTORY_AP_PASS  "ntfan-setup"
 
 #define CFG_NAMESPACE "fanctl"
 
@@ -27,7 +40,7 @@ struct AppConfig {
     uint16_t mqttPort;
     char mqttUser[33];
     char mqttPass[65];
-    char webPass[33];
+    char webPass[64];        /*8..63 chars (was [33]: a valid 40-char password got truncated)*/
     float highTemp;   /*PWM = 100% at/above*/
     float lowTemp;    /*PWM = 0% at/below*/
     float tempHysteresis; /*High-temp alarm reset band in deg C*/
@@ -45,6 +58,8 @@ struct AppConfig {
     float pwmP;              /*PWM curve exponent (1..10): 1=linear, 2=parabolic*/
     char caCert[3072];       /*custom broker CA (PEM); empty = compiled-in factory CA*/
     uint16_t pubSecs;        /*MQTT publish interval in seconds (1..300)*/
+    char apSsid[33];         /*rescue AP name; empty = factory "NT-FAN-XXXX" (MAC tail)*/
+    char apPass[64];         /*rescue AP WPA2 key, 8..63 chars, must differ from webPass*/
 };
 
 class ConfigStore {
@@ -67,7 +82,7 @@ public:
         cfg.mqttPort = _prefs.getUShort("mqttPort", MQTT_PORT);
         _getStr("mqttUser",  cfg.mqttUser,  sizeof(cfg.mqttUser),  MQTT_CLIENT_USER);
         _getStr("mqttPass",  cfg.mqttPass,  sizeof(cfg.mqttPass),  MQTT_CLIENT_PASS);
-        _getStr("webPass",   cfg.webPass,   sizeof(cfg.webPass),   WEB_ADMIN_PASS);
+        _getStr("webPass",   cfg.webPass,   sizeof(cfg.webPass),   FACTORY_WEB_PASS);
         cfg.highTemp = _prefs.getFloat("highTemp", 43.0f);
         cfg.lowTemp  = _prefs.getFloat("lowTemp",  24.0f);
         cfg.tempHysteresis = _prefs.getFloat("tempHyst", 3.0f);
@@ -84,7 +99,14 @@ public:
         cfg.pwmP = _prefs.getFloat("pwmP", 1.0f);
         _getStr("caCert", cfg.caCert, sizeof(cfg.caCert), "");
         cfg.pubSecs = _prefs.getUShort("pubSecs", 1);   /*default = today's 1 s cadence*/
+        _getStr("apSsid", cfg.apSsid, sizeof(cfg.apSsid), "");
+        _getStr("apPass", cfg.apPass, sizeof(cfg.apPass), FACTORY_AP_PASS);
         _prefs.end();
+        /*Sanity: the AP must always be able to start (WPA2 needs 8..63) and
+        the portal must always have a usable login.*/
+        size_t apl = strlen(cfg.apPass);
+        if (apl < 8 || apl > 63) strlcpy(cfg.apPass, FACTORY_AP_PASS, sizeof(cfg.apPass));
+        if (strlen(cfg.webPass) < 8) strlcpy(cfg.webPass, FACTORY_WEB_PASS, sizeof(cfg.webPass));
         /*Sanity: a broken saved range must never disable cooling.*/
         if (!(isfinite(cfg.highTemp) && isfinite(cfg.lowTemp) && cfg.highTemp > cfg.lowTemp)) {
             cfg.highTemp = 43.0f; cfg.lowTemp = 24.0f;   /*also rejects a stored "inf"*/
@@ -128,9 +150,28 @@ public:
         _prefs.putFloat("pwmP",       cfg.pwmP);
         _prefs.putString("caCert",    cfg.caCert);
         _prefs.putUShort("pubSecs",   cfg.pubSecs);
+        _prefs.putString("apSsid",    cfg.apSsid);
+        _prefs.putString("apPass",    cfg.apPass);
         _prefs.end();
         return true;
     }
+    /*Rescue-AP name: the configured one, or the factory "NT-FAN-XXXX" built
+    from the last two bytes of the eFuse MAC (tells nearby boards apart).*/
+    static String factoryApSsid() {
+        uint8_t m[6]; esp_read_mac(m, ESP_MAC_WIFI_STA);
+        char s[16]; snprintf(s, sizeof(s), "NT-FAN-%02X%02X", m[4], m[5]);
+        return String(s);
+    }
+    String apSsidOrDefault() const {
+        return cfg.apSsid[0] ? String(cfg.apSsid) : factoryApSsid();
+    }
+    /*True while the PORTAL password is still a public default (reminder
+    banner in the portal). apFactory(): same for the rescue-AP password.*/
+    bool factoryCreds() const {
+        return !strcmp(cfg.webPass, FACTORY_WEB_PASS) ||
+               !strcmp(cfg.webPass, WEB_ADMIN_PASS);
+    }
+    bool apFactory() const { return !strcmp(cfg.apPass, FACTORY_AP_PASS); }   /*reminder only*/
 
     void factoryReset(){
         _prefs.begin(CFG_NAMESPACE, false);

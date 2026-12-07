@@ -894,7 +894,10 @@ public:
     =========================================*/
     void write(float value){
         //int range = pow(2,_resolution)-1;
-        ledcWrite(_pin, map(value,_low,_high,0.0f,_range));
+        /*Float scaling: Arduino map() is integer-only and truncated the duty to
+        1 % steps (65.97 % was applied as 65 % while telemetry said 65.97).*/
+        float v = value < _low ? _low : (value > _high ? _high : value);
+        ledcWrite(_pin, (uint32_t)lroundf((v - _low) * _range / (_high - _low)));
         _value = value;
     }
 

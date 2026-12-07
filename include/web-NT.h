@@ -104,6 +104,11 @@ section>h2 svg{width:16px;height:16px;fill:var(--accent)}
 .pill.bad{color:var(--bad);background:rgba(248,113,113,.12);border-color:rgba(248,113,113,.3)}
 .pill.warn{color:var(--warn);background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.3)}
 .stl{font-size:.74rem;color:var(--mut);margin:0}
+.pill.st .pd{animation:none}
+.sub-h{font-size:.74rem;color:var(--accent);font-weight:700;text-transform:uppercase;letter-spacing:.6px;margin-top:6px}
+.fgrid .hint{font-size:.76rem;color:var(--mut);margin:0}
+.fban{display:none;margin:12px 0 12px;padding:10px 12px;border-radius:12px;font-size:.8rem;line-height:1.45;color:var(--warn);background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.35)}
+.fban a{color:var(--warn);font-weight:700}
 section>.hint{font-size:.76rem;color:var(--mut);margin:0 0 12px}
 .fgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 14px}
 .f-full{grid-column:1/-1}
@@ -251,6 +256,7 @@ header{justify-content:center;text-align:center}.brand{justify-content:center}.c
 <span class="tag"><b>Subsys</b> %MQTTSUBSYS%</span>
 <span class="tag"><b>Client ID</b> %CLIENTID%</span>
 </div>
+<div class="fban" id="fban">&#9888; Factory portal password in use. We recommend setting your own in <a href="#" onclick="goSec();return false">Device &rarr; Security</a>.</div>
 
 <div class="tabs">
 <div class="tabbtn active" data-tab="tele">Telemetry</div>
@@ -338,9 +344,9 @@ header{justify-content:center;text-align:center}.brand{justify-content:center}.c
 
 <div class="tabpane" id="pane-net">
 <section>
-<h2><svg viewBox="0 0 24 24"><path d="M12 18a2 2 0 100 4 2 2 0 000-4zM4.9 11 3.5 9.6a12 12 0 0117 0L19 11a10 10 0 00-14.1 0zm2.8 2.8L6.3 12.4a8 8 0 0111.4 0l-1.4 1.4a6 6 0 00-8.6 0z"/></svg>WiFi Setup<span class="pill" id="wSt"><span class="pd"></span><span>&mdash;</span></span></h2>
+<h2><svg viewBox="0 0 24 24"><path d="M12 18a2 2 0 100 4 2 2 0 000-4zM4.9 11 3.5 9.6a12 12 0 0117 0L19 11a10 10 0 00-14.1 0zm2.8 2.8L6.3 12.4a8 8 0 0111.4 0l-1.4 1.4a6 6 0 00-8.6 0z"/></svg>WiFi Client Setup<span class="pill" id="wSt"><span class="pd"></span><span>&mdash;</span></span></h2>
 <p class="stl" id="wStI"></p>
-<p class="hint">On save, the device reboots to apply the changes.</p>
+<p class="hint">WiFi network (router) the device connects to. On save, the device reboots to apply the changes.</p>
 <form method="POST" action="/api/config"><div class="fgrid">
 <div><label>WiFi SSID</label><input name="wifiSsid" value="%WIFISSID%"></div>
 <div><label>WiFi Password</label><input name="wifiPass" type="password" placeholder="(unchanged)"></div>
@@ -384,10 +390,24 @@ header{justify-content:center;text-align:center}.brand{justify-content:center}.c
 <div><label>Subsystem</label><select name="mqttSubsys">%SUBSYSOPTS%</select></div>
 <div><label>Zone</label><select name="tzOffset">%TZOPTS%</select></div>
 <div><label>MAC address</label><input value="%MAC%" readonly style="color:var(--mut)"></div>
-<div class="f-full"><label>Portal password</label><input name="webPass" type="password" placeholder="(unchanged)"></div>
 </div>
-<button type="submit">Save and Restart</button>
-<br><small>Portal user: <b>admin</b></small></form>
+<button type="submit">Save and Restart</button></form>
+</section>
+<section id="secSec">
+<h2><svg viewBox="0 0 24 24"><path d="M12 2a5 5 0 00-5 5v3H6a2 2 0 00-2 2v8a2 2 0 002 2h12a2 2 0 002-2v-8a2 2 0 00-2-2h-1V7a5 5 0 00-5-5zm-3 8V7a3 3 0 016 0v3H9z"/></svg>Security<span class="pill st %SECCLS%"><span class="pd"></span><span>%SECTXT%</span></span></h2>
+<p class="hint">Access credentials. On save, the device reboots to apply the changes.</p>
+<form method="POST" action="/api/security" id="secForm"><div class="fgrid">
+<div class="f-full sub-h">Portal Login</div>
+<div><label>User</label><input value="admin" readonly style="color:var(--mut)"></div>
+<div><label>Portal password</label><input name="webPass" type="password" placeholder="(unchanged)" minlength="8" maxlength="63" autocomplete="new-password"></div>
+<div class="f-full sub-h">WiFi AP Setup</div>
+<p class="f-full hint" style="margin:0">Network the device creates for setup and rescue. Your phone connects to it.</p>
+<div><label>AP SSID</label><input name="apSsid" value="%APSSID%" maxlength="32"></div>
+<div><label>AP password</label><input name="apPass" type="password" placeholder="(unchanged)" minlength="8" maxlength="63" autocomplete="new-password"></div>
+<p class="f-full hint" style="margin:0" id="apNote">WPA2 security. Use 8 to 63 characters, different from the portal password.</p>
+</div>
+<button type="submit">Save and Restart</button></form>
+<div class="sub" id="secMsg" style="text-align:center;font-size:.74rem;min-height:1.1em;margin-top:8px">&nbsp;</div>
 </section>
 <section>
 <h2><svg viewBox="0 0 24 24"><path d="M12 2 4 6v6c0 5 3.4 8.7 8 10 4.6-1.3 8-5 8-10V6l-8-4zm-1 13-3-3 1.4-1.4L11 12.2l4.6-4.6L17 9l-6 6z"/></svg>Firmware OTA</h2>
@@ -618,6 +638,24 @@ if(_ota)_ota.onsubmit=function(){
  x.send(new FormData(_ota));
  return false;};
 
+/* --- Security (Device tab): factory-password reminder + save via fetch --- */
+var FACTORY=%FACTORY%,APFACTORY=%APFACTORY%;
+function goSec(){try{localStorage.setItem('tab','dev')}catch(e){}showTab('dev');
+ var s=document.getElementById('secSec');if(s)s.scrollIntoView({behavior:'smooth'});}
+function secMsg(txt,cvar){var m=document.getElementById('secMsg');m.textContent=txt;m.style.color='var('+cvar+')';}
+(function(){var f=document.getElementById('secForm');if(!f)return;
+ if(FACTORY){document.getElementById('fban').style.display='block';f.webPass.placeholder='(factory default, optional)';}
+ if(APFACTORY)f.apPass.placeholder='(factory default, optional)';
+ f.onsubmit=function(){var w=f.webPass.value,a=f.apPass.value;
+  if(w&&a&&w===a){secMsg('The AP password must differ from the portal password','--bad');return false;}
+  if(!w&&!a&&f.apSsid.value===f.apSsid.defaultValue){secMsg('Nothing to change','--warn');return false;}
+  fetch('/api/security',{method:'POST',body:new URLSearchParams(new FormData(f))})
+   .then(function(r){return r.text().then(function(t){if(!r.ok)throw t;});})
+   .then(function(){secMsg('Saved ✓ · rebooting… sign in again with the new portal password','--ok');
+    setTimeout(function(){location.href='/';},9000);})
+   .catch(function(t){secMsg(typeof t==='string'&&t?t:'Save failed','--bad');});
+  return false;};})();
+
 /* --- Fan PWM curve popup (Control tab): two draggable points n & p --- */
 (function(){
  var LOW_T=+LOW,HIGH_T=+HIGH,MARG=6;
@@ -802,7 +840,10 @@ function renderStatus(d,appendHistory){
   else if(d.wifi)setPill('wSt','ok','Online','Signal '+rs+' dBm · IP '+d.ip);
   else setPill('wSt','bad','Offline','Not connected to WiFi');
   setPill('mSt',d.mqtt?'ok':'bad',d.mqtt?'Online':'Offline',
-   d.mqtt?'Connected to broker':(d.wifi?'Broker not reachable, retrying':'Waiting for WiFi'));}
+   d.mqtt?'Connected to broker':(d.wifi?'Broker not reachable, retrying':'Waiting for WiFi'));
+  var an=document.getElementById('apNote'),at='WPA2 security. Use 8 to 63 characters, different from the portal password.'+
+   (d.ap?' You are connected through this AP: after the restart, reconnect your phone with the new AP password.':'');
+  if(an&&an.textContent!==at)an.textContent=at;}
  document.getElementById('mUp').textContent=d.uptime;
  document.getElementById('mVer').textContent='v'+d.version;
  return true;
@@ -866,6 +907,28 @@ private:
     would pass hi > lo and silently disable the HIGH alarm and the curve.*/
     static bool _tempOk(float t){ return isfinite(t) && t >= -20.0f && t <= 100.0f; }
 
+    /*HTML-escape NVS strings before they land in value="..." attributes.*/
+    static String _esc(const char* s){
+        String o; o.reserve(strlen(s) + 8);
+        for (; *s; s++){
+            switch (*s){
+                case '&': o += "&amp;";  break;
+                case '<': o += "&lt;";   break;
+                case '>': o += "&gt;";   break;
+                case '"': o += "&quot;"; break;
+                case '\'': o += "&#39;"; break;
+                default:  o += *s;
+            }
+        }
+        return o;
+    }
+
+    /*Printable ASCII only (WPA2 passphrase / Basic-auth friendly).*/
+    static bool _printable(const String& s){
+        for (size_t i = 0; i < s.length(); i++) if (s[i] < 0x20 || s[i] > 0x7E) return false;
+        return true;
+    }
+
     static void _copyParam(AsyncWebServerRequest* req, const char* name,
                            char* dst, size_t dstLen, bool skipIfEmpty){
         if (!req->hasParam(name, true)) return;
@@ -895,10 +958,20 @@ private:
         String page;
         page.reserve(sizeof(PORTAL_HTML) + 4096);   /*page size + margin for the %-token expansions; sizeof auto-tracks growth so it never goes stale*/
         page = FPSTR(PORTAL_HTML);
-        page.replace("%WIFISSID%",   _store->cfg.wifiSsid);
-        page.replace("%MQTTSERVER%", _store->cfg.mqttServer);
+        page.replace("%WIFISSID%",   _esc(_store->cfg.wifiSsid));
+        page.replace("%MQTTSERVER%", _esc(_store->cfg.mqttServer));
+        /*Security card + factory-password reminder flags (JS FACTORY/APFACTORY).*/
+        {
+            bool fac = _store->factoryCreds(), apf = _store->apFactory();
+            page.replace("%APSSID%",    _esc(_store->apSsidOrDefault().c_str()));
+            page.replace("%FACTORY%",   fac ? "1" : "0");
+            page.replace("%APFACTORY%", apf ? "1" : "0");
+            page.replace("%SECCLS%",    (fac || apf) ? "warn" : "ok");
+            page.replace("%SECTXT%",    (fac && apf) ? "Factory" : fac ? "Portal default" :
+                                        apf ? "AP default" : "Custom");
+        }
         page.replace("%MQTTPORT%",   String(_store->cfg.mqttPort));
-        page.replace("%MQTTUSER%",   _store->cfg.mqttUser);
+        page.replace("%MQTTUSER%",   _esc(_store->cfg.mqttUser));
         page.replace("%HIGHTEMP%",   String(_store->cfg.highTemp, 1));
         page.replace("%LOWTEMP%",    String(_store->cfg.lowTemp, 1));
         page.replace("%TEMPHYST%",   String(_store->cfg.tempHysteresis, 1));
@@ -917,8 +990,8 @@ private:
             }
             page.replace("%PUBSECSOPTS%", po);
         }
-        page.replace("%MQTTCITY%",   _store->cfg.mqttCity);
-        page.replace("%MQTTSITE%",   _store->cfg.mqttSite);
+        page.replace("%MQTTCITY%",   _esc(_store->cfg.mqttCity));
+        page.replace("%MQTTSITE%",   _esc(_store->cfg.mqttSite));
         /*Device-identity tags shown in the dashboard header so the operator
         knows which board of the fleet they are looking at (static config,
         no /api/status change needed).*/
@@ -1016,17 +1089,7 @@ public:
 
         _server.on("/api/config", HTTP_POST, [this](AsyncWebServerRequest* req){
             if (!_auth(req)) return;
-            /*softAP() needs an 8..63 char key or the rescue AP silently
-            comes up open (or fails). Reject a weak new webPass before it
-            is ever persisted; empty means "keep current".*/
-            if (req->hasParam("webPass", true)){
-                String wp = req->getParam("webPass", true)->value();
-                if (wp.length() != 0 && (wp.length() < 8 || wp.length() > 63)){
-                    req->send(400, "text/plain",
-                              "Invalid portal password: use 8 to 63 characters");
-                    return;
-                }
-            }
+            /*Portal/AP passwords are handled by /api/security only.*/
             AppConfig& c = _store->cfg;
             _copyParam(req, "wifiSsid",   c.wifiSsid,   sizeof(c.wifiSsid),   false);
             _copyParam(req, "wifiPass",   c.wifiPass,   sizeof(c.wifiPass),   true);
@@ -1041,7 +1104,6 @@ public:
             _copyParam(req, "mqttCity",   c.mqttCity,      sizeof(c.mqttCity),      false);
             _copyParam(req, "mqttSite",   c.mqttSite,      sizeof(c.mqttSite),      false);
             _copyParam(req, "mqttSubsys", c.mqttSubsystem, sizeof(c.mqttSubsystem), false);
-            _copyParam(req, "webPass",    c.webPass,    sizeof(c.webPass),    true);
             if (req->hasParam("highTemp", true)){
                 float t = req->getParam("highTemp", true)->value().toFloat();
                 if (_tempOk(t)) c.highTemp = t;   /*ignore junk*/
@@ -1081,6 +1143,38 @@ public:
                 "var n=10,e=document.getElementById('m');var t=setInterval(function(){"
                 "n--;e.textContent='Rebooting... back in '+n+'s';"
                 "if(n<=0){clearInterval(t);location.href='/';}},1000);</script></body></html>");
+            _rebootPending = true; _rebootAt = millis() + 2000;
+        });
+
+        /*Security card (Device tab): portal password + rescue-AP SSID/password.
+        Rules: passwords 8..63 printable ASCII and the AP password must differ
+        from the portal password. Changing them is optional. Applied on reboot.*/
+        _server.on("/api/security", HTTP_POST, [this](AsyncWebServerRequest* req){
+            if (!_auth(req)) return;
+            AppConfig& c = _store->cfg;
+            auto arg = [req](const char* k){ return req->hasParam(k, true) ? req->getParam(k, true)->value() : String(); };
+            String wp = arg("webPass"), ap = arg("apPass"), ss = arg("apSsid");
+            ss.trim();
+            auto badPass = [](const String& p){ return p.length() < 8 || p.length() > 63 || !_printable(p); };
+            if (wp.length() && badPass(wp)){ req->send(400, "text/plain", "Portal password: 8 to 63 printable characters"); return; }
+            if (ap.length() && badPass(ap)){ req->send(400, "text/plain", "AP password: 8 to 63 printable characters"); return; }
+            if (ss.length() > 32 || !_printable(ss)){ req->send(400, "text/plain", "AP SSID: up to 32 printable characters"); return; }
+            String newWeb = wp.length() ? wp : String(c.webPass);
+            String newAp  = ap.length() ? ap : String(c.apPass);
+            /*Both passwords may stay at factory values (optional change; the
+            portal shows a reminder). They must still differ from each other.*/
+            if (newWeb == newAp){
+                req->send(400, "text/plain", "The AP password must differ from the portal password");
+                return;
+            }
+            strlcpy(c.webPass, newWeb.c_str(), sizeof(c.webPass));
+            strlcpy(c.apPass,  newAp.c_str(),  sizeof(c.apPass));
+            if (ss.length()){   /*typing the factory name back = follow the MAC default*/
+                if (ss == ConfigStore::factoryApSsid()) c.apSsid[0] = '\0';
+                else strlcpy(c.apSsid, ss.c_str(), sizeof(c.apSsid));
+            }
+            if (!_store->save()){ req->send(500, "text/plain", "Save failed"); return; }
+            req->send(200, "application/json", "{\"ok\":true}");
             _rebootPending = true; _rebootAt = millis() + 2000;
         });
 

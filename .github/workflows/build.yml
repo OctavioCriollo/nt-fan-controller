@@ -44,6 +44,11 @@ jobs:
           cat /tmp/ai_config_service_result
           python -c 'import json; assert json.loads(open("/tmp/ai_config_service_result").read().splitlines()[-1]) == json.load(open("docs/dev/ai-config-v1.default.json"))'
 
+      - name: Test AI API coordinator on host
+        run: |
+          g++ -std=c++11 -Wall -Wextra -Werror -Iinclude tests/ai_config_api_job_test.cpp -o /tmp/ai_config_api_job_test
+          /tmp/ai_config_api_job_test
+
       - name: Install PlatformIO
         run: pip install platformio
 

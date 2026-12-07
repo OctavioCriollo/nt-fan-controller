@@ -21,6 +21,11 @@ Read NvsBackend::read(unsigned slot,uint8_t* out,size_t cap,size_t& length){
     e=nvs_get_blob(h,key(slot),out,&actual);nvs_close(h);
     return e==ESP_OK&&actual==length?Read::Ok:Read::Io;
 }
+bool NvsBackend::capacity(Capacity& out){
+    nvs_stats_t s{};
+    if(nvs_get_stats(kPartition,&s)!=ESP_OK)return false;
+    out.total=s.total_entries;out.used=s.used_entries;out.free=s.free_entries;return true;
+}
 bool NvsBackend::canWrite(size_t length){
     if(length>kRecordMax||length<kHeader)return false;
     nvs_stats_t s{};

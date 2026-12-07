@@ -39,6 +39,10 @@ jobs:
           /tmp/ai_record_test
           g++ -std=c++11 -Wall -Wextra -Werror -Iinclude tests/ai_config_validator_cli.cpp -o /tmp/ai_config_validator
           python tests/ai_config_validator_parity.py
+          g++ -std=c++11 -Wall -Wextra -Werror -Iinclude tests/ai_config_service_test.cpp -o /tmp/ai_config_service_test
+          /tmp/ai_config_service_test > /tmp/ai_config_service_result
+          cat /tmp/ai_config_service_result
+          python -c 'import json; assert json.loads(open("/tmp/ai_config_service_result").read().splitlines()[-1]) == json.load(open("docs/dev/ai-config-v1.default.json"))'
 
       - name: Install PlatformIO
         run: pip install platformio

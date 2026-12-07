@@ -27,6 +27,7 @@ include/secrets.h.example and fill in real values.*/
 #include "ca_cert.h"
 #include "config-NT.h"
 #include "web-NT.h"
+#include "ai-config-runtime.h"
 
 #define FW_VERSION "6.0"
 /*MQTT client id and topics are built at boot from NVS config
@@ -338,6 +339,7 @@ void setup(){
   fan2.enableISR(FALLING,isr2);
   fan2.resetTime();
   fan2.resetCount();
+  ai_cfg::bootInspect();   /* read-only, after control is running */
 }
 
 /*==================================================================
@@ -542,11 +544,13 @@ void loop() {
       if (!bootHeldSince){ bootHeldSince = millis(); Serial.println("\nBOOT held: factory reset in 10 s (release to cancel)"); }
       else if (millis() - bootHeldSince >= FACTORY_RESET_MS){
         Serial.println("\nFACTORY RESET: restoring defaults and rebooting");
+        if(!ai_cfg::factoryResetAi()) Serial.println("\nAI_CFG factory_reset=failed; storage requires attention");
         configStore.factoryReset();
         ESP.restart();
       }
     } else bootHeldSince = 0;
   }
+  ai_cfg::diagnosticsTick();   /* two bounded, non-secret samples; no stateMutex */
   webPortal.handle();
   current_time = millis();
   if (apRescueMode){

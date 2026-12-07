@@ -36,6 +36,8 @@ internet and in the rescue access point.
 
 ## Tabs
 
+The approved [Dimple V4](ui/dimple-v4.md) menu uses six SVG icons, a luminous selection indicator and a width-aware animated notch. All animation runs locally in the browser; no extra HTTP calls. The saved tab and status polling are preserved.
+
 ### Telemetry
 
 - Cabinet temperature with a history sparkline and level colours.
@@ -52,6 +54,10 @@ internet and in the rescue access point.
   two points on a live graph to set the floor `n` and exponent `p`.
 - **Output Relays**: tap OUT1–OUT4 to assign temperature, door or fan alarm;
   an alarm already used by another relay is disabled (mutual exclusion).
+
+### Alarms
+
+Reserved pending separate requirements and alarm distribution analysis. All existing live alarm indicators and controls remain in their original tabs.
 
 ### Network
 
@@ -76,6 +82,10 @@ showing a stale green.
   is shown on every page.
 - **Firmware OTA** — upload the `.bin` built by CI; progress and result are
   shown inline and the page reconnects after the reboot.
+
+### AI
+
+Reserved for future functionality; no model, inference or AI control is implemented.
 
 ## HTTP API
 

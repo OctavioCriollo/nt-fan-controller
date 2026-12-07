@@ -11,8 +11,8 @@ user "admin", password = configStore.cfg.webPass):
   POST /update          OTA firmware upload (.bin from CI artifacts)
   POST /reboot          manual restart
 
-Layout: a single page split into four tabs (Telemetry / Control / Network /
-Device) switched client-side; the ESP32 still serves one PROGMEM document.
+Layout: six client-side tabs (Telemetry / Control / Alarms / Network / Device / AI).
+Alarms and AI are reserved pending functional design. One PROGMEM document.
 - Telemetry polls /api/status every 2 s; Temperature Range "Set" applies the
   thresholds live via /api/thresholds (the control loop reads cfg each cycle).
 - Network/Device cards each POST their own subset to /api/config; the handler
@@ -138,10 +138,8 @@ background:var(--bg2);border:1px solid var(--line);border-radius:9px;color:var(-
 small{color:var(--mut);font-size:.74rem}
 .bulb{display:inline-block;width:24px;height:24px;border-radius:50%;background:var(--ok);vertical-align:middle;cursor:pointer}
 .bulb.on{background:var(--bad);animation:pulse 1s infinite}
-.tabs{display:flex;gap:6px;margin-bottom:16px}
-.tabbtn{flex:1;text-align:center;font-size:.82rem;font-weight:700;padding:10px 8px;border-radius:11px;
-background:var(--card);border:1px solid var(--line);color:var(--mut);cursor:pointer;transition:.15s}
-.tabbtn.active{background:linear-gradient(145deg,var(--accent),var(--accent2));color:#fff;border-color:transparent}
+.nav4{position:relative;height:82px;margin:5px 0 16px;isolation:isolate}.surface4{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.bulb4{position:absolute;top:8px;left:8.3333%;transform:translateX(-50%);width:40px;height:40px;border:0;border-radius:50%;background:radial-gradient(circle at 45% 40%,#fff 25%,#f4ffff 65%,#bbf7ff 100%);color:#07546b;display:grid;place-items:center;box-shadow:0 0 7px 3px #a5f3fcdd,0 0 18px 7px #22d3eeba,0 0 34px 12px #0891b255;pointer-events:none;z-index:2}.bulb4 svg{width:22px;height:22px}.buttons4{position:absolute;inset:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));z-index:3}.tab4{appearance:none;border:0;background:none;margin:0;width:100%;border-radius:0;transform:none;color:#9caec5;position:relative;min-width:0;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent}.tab4:active{transform:none}.tab4 svg{position:absolute;width:21px;height:21px;top:30px;left:50%;transform:translateX(-50%);transition:opacity .13s}.tab4 span{position:absolute;bottom:10px;left:0;right:0;text-align:center;font-size:10px;font-weight:500;white-space:nowrap}.tab4.active svg{opacity:0}.tab4.active span{color:#e0ffff;text-shadow:0 0 4px #67e8f9,0 0 12px #22d3ee,0 -4px 14px #22d3ee;font-weight:650}.tab4:focus-visible{outline:1px solid #67e8f9;border-radius:10px}@media(max-width:340px){.tab4 span{font-size:8.5px}}
+
 .tabpane{display:none}
 .tabpane.active{display:block}
 .tabpane.stale{opacity:.5;filter:saturate(.4)}
@@ -240,7 +238,7 @@ button:hover{filter:brightness(1.08)}
 .hy-box{aspect-ratio:1.2;min-height:250px}
 }
 @media(max-width:520px){.grid{grid-template-columns:1fr}.span2{grid-column:auto}.fgrid{grid-template-columns:1fr}
-.metric .val{font-size:1.45rem}.tabbtn{font-size:.74rem;padding:9px 4px}
+.metric .val{font-size:1.45rem}
 header{justify-content:center;text-align:center}.brand{justify-content:center}.conn{margin:0 auto}.tags{justify-content:center}}
 </style></head><body><div class="wrap">
 <header>
@@ -259,12 +257,7 @@ header{justify-content:center;text-align:center}.brand{justify-content:center}.c
 </div>
 <div class="fban" id="fban">&#9888; Factory portal password in use. We recommend setting your own in <a href="#" onclick="goSec();return false">Device &rarr; Security</a>.</div>
 
-<div class="tabs">
-<div class="tabbtn active" data-tab="tele">Telemetry</div>
-<div class="tabbtn" data-tab="ctrl">Control</div>
-<div class="tabbtn" data-tab="net">Network</div>
-<div class="tabbtn" data-tab="dev">Device</div>
-</div>
+<nav class="nav4" aria-label="Dashboard navigation"><svg class="surface4" viewBox="0 0 360 82" preserveAspectRatio="none"><defs><linearGradient id="v4glass" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#293950"/><stop offset="1" stop-color="#19263b"/></linearGradient><radialGradient id="v4glow"><stop stop-color="#67e8f9" stop-opacity=".5"/><stop offset="1" stop-color="#22d3ee" stop-opacity="0"/></radialGradient><clipPath id="v4clip"><path id="v4mask"/></clipPath></defs><path id="v4bar" fill="url(#v4glass)" stroke="#52647c" stroke-opacity=".35" stroke-width="1"/><ellipse id="v4light" cx="150" cy="40" rx="48" ry="38" fill="url(#v4glow)" clip-path="url(#v4clip)"/></svg><div class="bulb4" aria-hidden="true"></div><div class="buttons4"></div></nav>
 
 <div class="tabpane active" id="pane-tele">
 <div class="grid">
@@ -343,6 +336,8 @@ header{justify-content:center;text-align:center}.brand{justify-content:center}.c
 </section>
 </div>
 
+<div class="tabpane" id="pane-alarms"><section><h2>Alarms</h2><p class="hint">Reserved for the alarm management design. Existing live alarm indicators and settings remain in Telemetry and Control.</p></section></div>
+
 <div class="tabpane" id="pane-net">
 <section>
 <h2><svg viewBox="0 0 24 24"><path d="M12 18a2 2 0 100 4 2 2 0 000-4zM4.9 11 3.5 9.6a12 12 0 0117 0L19 11a10 10 0 00-14.1 0zm2.8 2.8L6.3 12.4a8 8 0 0111.4 0l-1.4 1.4a6 6 0 00-8.6 0z"/></svg>WiFi Client Setup<span class="pill" id="wSt"><span class="pd"></span><span>&mdash;</span></span></h2>
@@ -420,6 +415,8 @@ header{justify-content:center;text-align:center}.brand{justify-content:center}.c
 <p class="hint" style="text-align:center;margin-top:8px">Current firmware: <b id="mVer" style="color:var(--txt)">v--</b> &middot; updates only when you flash a new version</p>
 </section>
 </div>
+
+<div class="tabpane" id="pane-ai"><section><h2>AI</h2><p class="hint">Reserved for future AI functions. No AI inference or control is enabled.</p></section></div>
 
 </div>
 
@@ -533,16 +530,21 @@ function setLive(ok){if(ok===_live)return;_live=ok;   /*touch the DOM only when 
  document.getElementById('dot').className='dot '+(ok?'live':'dead');
  document.getElementById('connTxt').textContent=ok?'Online':'Offline';
  document.getElementById('pane-tele').classList.toggle('stale',!ok);}
-function showTab(name){
- document.querySelectorAll('.tabbtn').forEach(function(x){x.classList.toggle('active',x.dataset.tab===name)});
- document.querySelectorAll('.tabpane').forEach(function(x){x.classList.remove('active')});
- var p=document.getElementById('pane-'+name);if(p)p.classList.add('active');
- if(name=='tele')drawSpark();}
-document.querySelectorAll('.tabbtn').forEach(function(b){b.onclick=function(){
- try{localStorage.setItem('tab',b.dataset.tab)}catch(e){}
- showTab(b.dataset.tab);};});
-(function(){var t;try{t=localStorage.getItem('tab')}catch(e){}   /*restore last tab after a reboot/reload*/
- if(t&&document.getElementById('pane-'+t))showTab(t);})();
+/* Dimple V4, browser only */
+var dn=document.querySelector('.nav4'),ds=dn.querySelector('.surface4'),db=document.getElementById('v4bar'),dm=document.getElementById('v4mask'),dl=document.getElementById('v4light'),du=dn.querySelector('.bulb4'),dt=[["tele","Telemetry","<path d=\"m12 14 4-4M3.34 19a10 10 0 1 1 17.32 0\"/>","<path fill=\"currentColor\" d=\"M2 14a10 10 0 1 1 19 5H3a10 10 0 0 1-1-5Z\"/><path d=\"m12 14 4-5\" stroke=\"#fff\" stroke-width=\"2\" stroke-linecap=\"round\"/><circle cx=\"12\" cy=\"14\" r=\"1.7\" fill=\"#fff\"/>"],["ctrl","Control","<path d=\"M4 3v7m0 4v7M2 14h4M12 3v5m0 4v9M10 8h4M20 3v9m0 4v5M18 16h4\"/>","<path d=\"M5 3v18M12 3v18M19 3v18\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\"/><g fill=\"currentColor\"><rect x=\"2\" y=\"11\" width=\"6\" height=\"5\" rx=\"1\"/><rect x=\"9\" y=\"5\" width=\"6\" height=\"5\" rx=\"1\"/><rect x=\"16\" y=\"14\" width=\"6\" height=\"5\" rx=\"1\"/></g>"],["alarms","Alarms","<path d=\"M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a2 2 0 0 0 3.4 0\"/>","<path fill=\"currentColor\" d=\"M12 2a6 6 0 0 0-6 6c0 6-2 8-3 9h18c-1-1-3-3-3-9a6 6 0 0 0-6-6Zm-3 17a3 3 0 0 0 6 0Z\"/>"],["net","Network","<rect x=\"9\" y=\"2\" width=\"6\" height=\"6\" rx=\"1\"/><rect x=\"2\" y=\"16\" width=\"6\" height=\"6\" rx=\"1\"/><rect x=\"16\" y=\"16\" width=\"6\" height=\"6\" rx=\"1\"/><path d=\"M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3M12 8v4\"/>","<g fill=\"currentColor\"><rect x=\"8.5\" y=\"1\" width=\"7\" height=\"7\" rx=\"1.4\"/><rect x=\"1\" y=\"16\" width=\"8\" height=\"7\" rx=\"1.4\"/><rect x=\"15\" y=\"16\" width=\"8\" height=\"7\" rx=\"1.4\"/></g><path d=\"M12 8v4M5 16v-4h14v4\" stroke=\"currentColor\" stroke-width=\"2\"/>"],["dev","Device","<rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"2\"/><rect x=\"9\" y=\"9\" width=\"6\" height=\"6\" rx=\"1\"/><path d=\"M9 2v2m6-2v2M9 20v2m6-2v2M2 9h2m-2 6h2M20 9h2m-2 6h2\"/>","<rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"2\" fill=\"currentColor\"/><rect x=\"9\" y=\"9\" width=\"6\" height=\"6\" rx=\"1\" fill=\"#fff\"/><path d=\"M9 1v4m6-4v4M9 19v4m6-4v4M1 9h4m-4 6h4M19 9h4m-4 6h4\" stroke=\"currentColor\" stroke-width=\"2\"/>"],["ai","AI","<path d=\"M12 5a3 3 0 1 0-6 .1 4 4 0 0 0-2.5 5.8 4 4 0 0 0 .5 6.6A4 4 0 1 0 12 18ZM9 13a4.5 4.5 0 0 0 3-4M12 8h8M12 13h4M12 18h6l2 3M16 8V5l2-2\"/><circle cx=\"20\" cy=\"8\" r=\".5\"/><circle cx=\"16\" cy=\"13\" r=\".5\"/><circle cx=\"18\" cy=\"3\" r=\".5\"/><circle cx=\"20\" cy=\"21\" r=\".5\"/>","<path fill=\"currentColor\" d=\"M11 5a3 3 0 1 0-5.8.5 4 4 0 0 0-2 5.7A4 4 0 0 0 4 18a4 4 0 0 0 7 1Z\"/><path d=\"M13 3v18m0-13h7m-7 5h4m-4 5h5l2 3M17 8V3\" stroke=\"currentColor\" stroke-width=\"2\" fill=\"none\" stroke-linecap=\"round\"/><g fill=\"currentColor\"><circle cx=\"20\" cy=\"8\" r=\"2\"/><circle cx=\"17\" cy=\"13\" r=\"2\"/><circle cx=\"17\" cy=\"3\" r=\"2\"/><circle cx=\"20\" cy=\"21\" r=\"2\"/></g>"]];
+dn.querySelector('.buttons4').innerHTML=dt.map(function(t){return '<button type="button" class="tabbtn tab4" data-tab="'+t[0]+'" aria-controls="pane-'+t[0]+'" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+t[2]+'</svg><span>'+t[1]+'</span></button>';}).join('');
+var dtb=Array.from(dn.querySelectorAll('.tabbtn')),da=0,dx=.5/6,dv=0,dr=0,di=false;
+function dGeom(w,p){const l=Math.max(9,p-49),r=Math.min(w-9,p+49),a=p-l,b=r-p;return `M0 34 Q0 18 9 18 H${l} C${l+a*.34} 18 ${p-a*.60} 38 ${p-a*.31} 47 C${p-a*.13} 54 ${p+b*.13} 54 ${p+b*.31} 47 C${p+b*.60} 38 ${r-b*.34} 18 ${r} 18 H${w-9} Q${w} 18 ${w} 34 V65 Q${w} 80 ${w-15} 80 H15 Q0 80 0 65Z`;}
+function dDraw(){var w=dn.clientWidth||360,p=w*Math.max(1/12,Math.min(11/12,dx)),d=dGeom(w,p);ds.setAttribute('viewBox','0 0 '+w+' 82');db.setAttribute('d',d);dm.setAttribute('d',d);dl.setAttribute('cx',p);du.style.left=(p/w*100)+'%';}
+function dAnim(){var t=(da+.5)/6;dv=(dv+(t-dx)*.085)*.74;dx+=dv;if(Math.abs(t-dx)<.0002&&Math.abs(dv)<.0002){dx=t;dv=0;dDraw();dr=0;return;}dDraw();dr=requestAnimationFrame(dAnim);}
+function showTab(name){var i=dt.findIndex(function(t){return t[0]===name;}),p=document.getElementById('pane-'+name);if(i<0||!p)return;da=i;
+dtb.forEach(function(b,j){b.classList.toggle('active',i===j);b.setAttribute('aria-pressed',String(i===j));});
+du.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+dt[i][3]+'</svg>';
+if(!di||window.matchMedia('(prefers-reduced-motion: reduce)').matches){if(dr)cancelAnimationFrame(dr);dr=0;dx=(i+.5)/6;dv=0;dDraw();}else if(!dr)dr=requestAnimationFrame(dAnim);di=true;
+document.querySelectorAll('.tabpane').forEach(function(x){x.classList.toggle('active',x===p);});if(name=='tele')drawSpark();}
+dtb.forEach(function(b){b.onclick=function(){try{localStorage.setItem('tab',b.dataset.tab)}catch(e){}showTab(b.dataset.tab);};});
+(function(){var t='tele';try{t=localStorage.getItem('tab')||'tele'}catch(e){}if(!dt.some(function(a){return a[0]===t;}))t='tele';showTab(t);})();
+if(typeof ResizeObserver!=='undefined')new ResizeObserver(dDraw).observe(dn);else window.addEventListener('resize',dDraw);
 var fanLogic=0,FANV=['or','and','f1','f2'];   /*index = stored logic value*/
 function openFan(){document.querySelectorAll('#fanModal .opt').forEach(function(o){
  o.classList.toggle('sel',o.getAttribute('data-v')===FANV[fanLogic]);});

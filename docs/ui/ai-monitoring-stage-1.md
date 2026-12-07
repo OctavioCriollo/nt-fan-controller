@@ -18,3 +18,6 @@ Owner observed larger AI placeholder typography compared with Device on mobile. 
 
 ## Dropdown consistency
 Owner requested AI dropdowns match Device. Removed AI select from the scoped field override: it previously replaced the shared background (including SVG chevron), padding and border radius. All five AI selects now use the same shared native select CSS as Device, including .9rem typography, cyan 14px SVG chevron, 34px right padding, 9px radius and focus styling. Options, selected values, JS and backend unchanged. Physical/browser confirmation pending.
+
+## Heading icon consistency
+Owner requested replacement of numeric AI section markers 01–05 with functional icons using the Device header design. Replaced markers with inline SVGs for engine/chip, profile/clipboard, knowledge/book, memory/database and analysis/chart; removed obsolete ai-mark style. All five headings use existing shared section>h2 and section>h2 svg rules (.95rem, 16×16px cyan filled SVG, 8px gap, vertically centered). No custom icon badges or added dependencies. Device markup, template token sequence and application behavior unchanged. Browser and physical validation pending.

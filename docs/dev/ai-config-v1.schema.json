@@ -1,0 +1,232 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AI config v1 — non-secret Stage 2 contract",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "engine": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "enum": [
+            "openai",
+            "anthropic",
+            "google",
+            "deepseek",
+            "compatible"
+          ]
+        },
+        "model": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "route": {
+          "enum": [
+            "direct",
+            "gateway"
+          ]
+        }
+      },
+      "required": [
+        "provider",
+        "model",
+        "route"
+      ]
+    },
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "objectives": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "instructions": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "language": {
+          "enum": [
+            "en",
+            "es",
+            "auto"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "objectives",
+        "instructions",
+        "language"
+      ]
+    },
+    "knowledge": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "equipment": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "context": {
+          "type": "string",
+          "maxLength": 2048
+        }
+      },
+      "required": [
+        "equipment",
+        "context"
+      ]
+    },
+    "memory": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "primary": {
+              "const": "device"
+            },
+            "maxInteractions": {
+              "enum": [
+                3,
+                5,
+                10
+              ]
+            },
+            "textKiB": {
+              "enum": [
+                4,
+                8
+              ]
+            }
+          },
+          "required": [
+            "primary",
+            "maxInteractions",
+            "textKiB"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "primary": {
+              "enum": [
+                "cloud",
+                "lan"
+              ]
+            },
+            "transport": {
+              "const": "mqtt"
+            },
+            "target": {
+              "type": "string",
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            },
+            "contextKiB": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8
+            },
+            "fallback": {
+              "const": false
+            }
+          },
+          "required": [
+            "primary",
+            "transport",
+            "target",
+            "contextKiB",
+            "fallback"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "primary": {
+              "enum": [
+                "cloud",
+                "lan"
+              ]
+            },
+            "transport": {
+              "const": "mqtt"
+            },
+            "target": {
+              "type": "string",
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[a-zA-Z0-9_-]+$"
+            },
+            "contextKiB": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8
+            },
+            "fallback": {
+              "const": true
+            },
+            "maxInteractions": {
+              "enum": [
+                3,
+                5,
+                10
+              ]
+            },
+            "textKiB": {
+              "enum": [
+                4,
+                8
+              ]
+            }
+          },
+          "required": [
+            "primary",
+            "transport",
+            "target",
+            "contextKiB",
+            "fallback",
+            "maxInteractions",
+            "textKiB"
+          ]
+        }
+      ]
+    },
+    "analysis": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "const": false
+        },
+        "policy": {
+          "const": "manual-read-only"
+        }
+      },
+      "required": [
+        "enabled",
+        "policy"
+      ]
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "engine",
+    "profile",
+    "knowledge",
+    "memory",
+    "analysis"
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "engine": {
+    "provider": "openai",
+    "model": "",
+    "route": "direct"
+  },
+  "profile": {
+    "name": "Monitoring assistant",
+    "objectives": "",
+    "instructions": "",
+    "language": "en"
+  },
+  "knowledge": {
+    "equipment": "",
+    "context": ""
+  },
+  "memory": {
+    "primary": "device",
+    "maxInteractions": 5,
+    "textKiB": 4
+  },
+  "analysis": {
+    "enabled": false,
+    "policy": "manual-read-only"
+  }
+}

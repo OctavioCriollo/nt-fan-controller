@@ -28,6 +28,11 @@ jobs:
           g++ -std=c++11 -Wall -Wextra -Werror -Iinclude tests/portal_chunk_stream_test.cpp -o /tmp/portal_stream_test
           /tmp/portal_stream_test include/web-NT.h
 
+      - name: Validate AI configuration reference contract
+        run: |
+          python -m pip install jsonschema==4.25.1
+          python -m unittest discover -s tests -p 'test_ai_config_contract.py' -v
+
       - name: Install PlatformIO
         run: pip install platformio
 

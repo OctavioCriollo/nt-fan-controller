@@ -34,3 +34,9 @@ Use the original outline SVGs, not horizontal sliders, a router icon for Network
 - Verify 320, 375, 390 and 414 CSS px widths, landscape, keyboard focus, no clipped labels or overflow. Desktop adaptation remains to be decided.
 - AI and Alarms are navigation proposals, not implemented functionality. Do not invent APIs, data, alarm semantics, or AI capabilities; obtain a separate specification before implementing them. Do not alter existing telemetry, relay, PWM, Wi-Fi, security or OTA logic as part of the design reference.
 - This is a portable reconstruction of the approved chat prototype, not a browser capture or a new dashboard design. The SVG is a static GitHub preview; the HTML is the interactive source of truth.
+
+## AI Memory — architecture discussion (2026-12-07)
+
+[Specification, security, resource analysis and visual states](ai-memory.md) · [Interactive HTML/CSS/JS prototype](ai-memory.html) · [Architecture diagrams](ai-memory-architecture.svg) · [Cloud](ai-memory-cloud.svg) · [LAN](ai-memory-lan.svg) · [On-device](ai-memory-device.svg) · [Memory estimator](ai-memory-estimator.svg).
+
+Documentation only; no changes to firmware or database. Visual SVGs are exported from the same JavaScript rendering functions used by the interactive HTML.

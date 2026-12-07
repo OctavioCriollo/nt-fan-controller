@@ -15,3 +15,6 @@ Owner feedback during mobile testing: module descriptions must define product fu
 
 ## Field typography refinement
 Owner observed larger AI placeholder typography compared with Device on mobile. Removed the AI-scoped `font:inherit` override so inputs/selects use the existing shared `.9rem` field typography and native font. AI textareas use `.9rem` and Arial/sans-serif to align with typical Chromium field typography. Actual computed family and placeholder appearance on the owner's mobile device remain to be verified. Device CSS, field dimensions, placeholder content, scripts, and backend unchanged. No new functionality.
+
+## Dropdown consistency
+Owner requested AI dropdowns match Device. Removed AI select from the scoped field override: it previously replaced the shared background (including SVG chevron), padding and border radius. All five AI selects now use the same shared native select CSS as Device, including .9rem typography, cyan 14px SVG chevron, 34px right padding, 9px radius and focus styling. Options, selected values, JS and backend unchanged. Physical/browser confirmation pending.

@@ -33,6 +33,11 @@ jobs:
           python -m pip install jsonschema==4.25.1
           python -m unittest discover -s tests -p 'test_ai_config_contract.py' -v
 
+      - name: Test AI record storage on host
+        run: |
+          g++ -std=c++11 -Wall -Wextra -Werror -Iinclude tests/ai_config_record_test.cpp -o /tmp/ai_record_test
+          /tmp/ai_record_test
+
       - name: Install PlatformIO
         run: pip install platformio
 
@@ -41,6 +46,9 @@ jobs:
 
       - name: Build
         run: pio run
+
+      - name: Inspect generated partition layout
+        run: python tests/inspect_ai_nvs_partition.py
 
       - name: Upload firmware artifact
         uses: actions/upload-artifact@v4

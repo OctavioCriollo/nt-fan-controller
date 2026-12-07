@@ -1008,7 +1008,7 @@ private:
             if(!_aiAuthorized(req))return;
             uint32_t id=0;const unsigned code=ai_cfg::apiRead(id);
             if(code==202)_aiTicket(req,id);else _aiError(req,code);
-        });
+        }).setFilter([](AsyncWebServerRequest* req){return req->url()=="/api/ai/config";});
         _server.on("/api/ai/config/result",HTTP_GET,[this](AsyncWebServerRequest* req){
             if(!_aiAuthorized(req))return;
             if(!_aiEpoch(req)){_aiError(req,409);return;}
@@ -1017,7 +1017,7 @@ private:
             if(code==202){_aiReply(req,202,"{\"status\":\"pending\"}");return;}
             if(!body.length()){_aiError(req,code);return;}
             _aiReply(req,code,body);
-        });
+        }).setFilter([](AsyncWebServerRequest* req){return req->url()=="/api/ai/config/result";});
         _server.on("/api/ai/config",HTTP_POST,[this](AsyncWebServerRequest* req){
             const auto owner=reinterpret_cast<uintptr_t>(req);
             if(!_aiAuthorized(req)){ai_cfg::apiAbort(owner);return;}
@@ -1038,7 +1038,7 @@ private:
                 req->onDisconnect([owner,id](){ai_cfg::apiDisconnect(owner,id);});
             }
             if(!ai_cfg::apiAppend(owner,data,len,index,total))ai_cfg::apiAbort(owner);
-        });
+        }).setFilter([](AsyncWebServerRequest* req){return req->url()=="/api/ai/config";});
     }
 
     /*Temperature thresholds must be finite and physically sensible: "inf"

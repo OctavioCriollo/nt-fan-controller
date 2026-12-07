@@ -1,6 +1,7 @@
 #include "ai-config-http-policy.h"
 #include <assert.h>
 #include <stdio.h>
+#include <initializer_list>
 using namespace ai_cfg;
 int main(){
     unsigned checks=0;

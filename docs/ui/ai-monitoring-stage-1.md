@@ -12,3 +12,6 @@ Checks performed in this commit: server code before/after raw template unchanged
 
 ## Product copy refinement
 Owner feedback during mobile testing: module descriptions must define product functions rather than narrate future implementation. Five concise functional descriptions and one separate preview status; connection and analysis availability indicated separately. No backend, JavaScript, device pane, credential fields, configuration persistence or control changes. Template tokens and IDs preserved by source comparison. Browser and CI validation of this revision pending.
+
+## Field typography refinement
+Owner observed larger AI placeholder typography compared with Device on mobile. Removed the AI-scoped `font:inherit` override so inputs/selects use the existing shared `.9rem` field typography and native font. AI textareas use `.9rem` and Arial/sans-serif to align with typical Chromium field typography. Actual computed family and placeholder appearance on the owner's mobile device remain to be verified. Device CSS, field dimensions, placeholder content, scripts, and backend unchanged. No new functionality.

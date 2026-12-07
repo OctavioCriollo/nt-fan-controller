@@ -57,7 +57,7 @@ The approved [Dimple V4](ui/dimple-v4.md) menu uses six SVG icons, a luminous se
 
 ### Alarms
 
-Read-only summary of existing sensor, temperature, per-fan, general fan and door states, using the same poll. Before the first live status and when offline, alarm values are not presented as live. Existing alarm settings remain in Telemetry and Control.
+Reserved pending separate requirements and alarm distribution analysis. All existing live alarm indicators and controls remain in their original tabs.
 
 ### Network
 

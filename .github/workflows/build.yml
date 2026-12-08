@@ -54,6 +54,9 @@ jobs:
       - name: Test AI HTTP route registration
         run: node tests/ai_config_route_test.cjs include/web-NT.h
 
+      - name: Test AI portal controls
+        run: node tests/ai_portal_controls_test.cjs
+
       - name: Test checked general configuration storage
         run: |
           g++ -std=c++11 -Wall -Wextra -Werror -pedantic -Itests/fanctl-nvs-fake -Iinclude tests/fanctl_nvs_write_test.cpp -o /tmp/fanctl_nvs_write_test

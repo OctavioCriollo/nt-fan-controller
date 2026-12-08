@@ -59,6 +59,11 @@ jobs:
           g++ -std=c++11 -Wall -Wextra -Werror -pedantic -Itests/fanctl-nvs-fake -Iinclude tests/fanctl_nvs_write_test.cpp -o /tmp/fanctl_nvs_write_test
           /tmp/fanctl_nvs_write_test
 
+      - name: Test persistence ownership and configuration candidate
+        run: |
+          g++ -std=c++11 -Wall -Wextra -Werror -pedantic -pthread -Itests/fanctl-nvs-fake -Iinclude tests/fanctl_config_candidate_test.cpp -o /tmp/fanctl_config_candidate_test
+          /tmp/fanctl_config_candidate_test
+
       - name: Install PlatformIO
         run: pip install platformio
 

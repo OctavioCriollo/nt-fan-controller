@@ -54,6 +54,10 @@ jobs:
       - name: Test AI HTTP route registration
         run: node tests/ai_config_route_test.cjs include/web-NT.h
 
+      - name: Test offline manual AI analysis mock
+        run: |
+          g++ -std=c++11 -Wall -Wextra -Werror -Iinclude tests/ai_analysis_mock_test.cpp -o /tmp/ai_analysis_mock_test
+          /tmp/ai_analysis_mock_test
       - name: Test AI portal controls
         run: node tests/ai_portal_controls_test.cjs
 

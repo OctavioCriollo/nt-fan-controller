@@ -36,6 +36,8 @@ static void gateTests(unsigned& count){
     {Gate a,b;auto x=a.tryAcquire(Kind::General),y=b.tryAcquire(Kind::General);assert(!a.finish(y)&&!b.finish(x)&&a.current(x)&&b.current(y));assert(a.finish(x)&&b.finish(y));++count;}
     {Gate g;assert(!g.tryAcquire(Kind::Idle)&&!g.tryAcquire(Kind::RecoveryRequired)&&!g.tryAcquire(Kind::RebootPending));assert(!g.finish({}));++count;}
     {Gate g;auto l=g.tryAcquire(Kind::General);assert(!g.finish(l,static_cast<Finish>(99))&&g.current(l));assert(g.finish(l));++count;}
+    {Gate g;auto l=g.tryAcquire(Kind::General);assert(!g.tryPhysicalReset());assert(g.finish(l,Finish::RecoveryRequired));
+        auto r=g.tryPhysicalReset();assert(r&&r.operation()==Kind::Reset&&!g.finish(l));assert(g.finish(r,Finish::RebootPending));assert(!g.tryPhysicalReset());++count;}
     for(unsigned i=0;i<100;++i){
         Gate g;std::atomic<unsigned> ready{0},done{0},wins{0};std::atomic<bool> go{false};
         auto race=[&](Kind k){++ready;while(!go.load())std::this_thread::yield();auto l=g.tryAcquire(k);if(l)++wins;++done;while(done.load()!=2)std::this_thread::yield();if(l)assert(g.finish(l));};

@@ -39,6 +39,9 @@ Design notes:
 #include <ArduinoJson.h>
 #include <esp_mac.h>
 #include "config-NT.h"
+#include "fanctl-config-candidate.h"
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
 #include "portal-chunk-stream.h"
 #include "ai-config-api-runtime.h"
 #include "ai-config-api-job.h"
@@ -924,8 +927,60 @@ private:
     AsyncWebServer _server;
     ConfigStore* _store;
     std::function<void(JsonDocument&)> _fillStatus;
-    bool _rebootPending = false;
-    uint32_t _rebootAt = 0;
+    SemaphoreHandle_t _stateMutex=nullptr;
+    std::atomic<bool> _rebootPending{false};
+    std::atomic<uint32_t> _rebootAt{0};
+    // OTA upload, final and disconnect callbacks execute in AsyncTCP task.
+    // Keep ownership across chunks, until end or confirmed abort.
+    AsyncWebServerRequest* _otaOwner=nullptr;
+    nt_persist::Gate::Lease _otaLease;
+    size_t _otaBytes=0;
+    bool _otaComplete=false,_otaFailed=false;
+
+    void _scheduleReboot(uint32_t delayMs){
+        _rebootAt.store(millis()+delayMs,std::memory_order_relaxed);
+        _rebootPending.store(true,std::memory_order_release);
+    }
+    bool _beginGeneral(AsyncWebServerRequest* req,fanctl_tx::Candidate& tx){
+        const auto r=tx.begin([this](AppConfig& out){
+            if(!_stateMutex||xSemaphoreTake(_stateMutex,pdMS_TO_TICKS(500))!=pdTRUE)return false;
+            out=_store->cfg;
+            xSemaphoreGive(_stateMutex);
+            return true;
+        });
+        if(r==fanctl_tx::BeginResult::Ready)return true;
+        req->send(503,"text/plain","Configuration busy or recovery required");
+        return false;
+    }
+    bool _commitGeneral(AsyncWebServerRequest* req,fanctl_tx::Candidate& tx,fanctl_tx::CommitMode mode){
+        const auto r=tx.commit(mode,[](const AppConfig& c){return fanctl_nvs::save(c,CFG_NAMESPACE);},
+            [this](const AppConfig& c){
+                if(!_stateMutex||xSemaphoreTake(_stateMutex,pdMS_TO_TICKS(500))!=pdTRUE)return false;
+                // Only live fields. Never overwrite active network or auth buffers.
+                AppConfig& a=_store->cfg;
+                a.highTemp=c.highTemp;a.lowTemp=c.lowTemp;a.tempHysteresis=c.tempHysteresis;
+                a.pwmN=c.pwmN;a.pwmP=c.pwmP;a.fanAlarmLogic=c.fanAlarmLogic;
+                memcpy(a.relayMap,c.relayMap,sizeof(a.relayMap));
+                memcpy(a.caCert,c.caCert,sizeof(a.caCert)); // network owner snapshots before TLS connect
+                xSemaphoreGive(_stateMutex);
+                return true;
+            });
+        if(r==fanctl_tx::CommitResult::Applied||r==fanctl_tx::CommitResult::DeferredReboot)return true;
+        const bool recovery=nt_persist::sharedGate().owner()==nt_persist::Kind::RecoveryRequired;
+        req->send(500,"text/plain",recovery?"Save uncertain; active settings retained; physical recovery required":"Save failed");
+        return false;
+    }
+    void _abortOta(){
+        if(!_otaOwner||_otaComplete)return;
+        _otaFailed=true;
+        if(Update.isRunning())Update.abort();
+        // Never release while flash operation is still active.
+        if(!Update.isRunning()&&nt_persist::sharedGate().current(_otaLease))
+            nt_persist::sharedGate().finish(_otaLease);
+    }
+    void _forgetOta(){
+        _otaOwner=nullptr;_otaLease={};_otaBytes=0;_otaComplete=false;_otaFailed=false;
+    }
 
     /*CSRF guard: browsers attach cached Basic-auth credentials to cross-site
     requests too, so a hostile web page could POST to the portal (even /update).
@@ -1201,9 +1256,10 @@ private:
 public:
     WebPortal(): _server(80) {}
 
-    void begin(ConfigStore& store, std::function<void(JsonDocument&)> fillStatus,
-               const char* mdnsName){
+    void begin(ConfigStore& store, SemaphoreHandle_t stateMutex,
+               std::function<void(JsonDocument&)> fillStatus, const char* mdnsName){
         _store = &store;
+        _stateMutex=stateMutex;
         _fillStatus = fillStatus;
 
         /*Auth required: the portal page embeds the current SSID, MQTT
@@ -1234,8 +1290,10 @@ public:
 
         _server.on("/api/config", HTTP_POST, [this](AsyncWebServerRequest* req){
             if (!_auth(req)) return;
+            fanctl_tx::Candidate tx(nt_persist::sharedGate());
+            if(!_beginGeneral(req,tx))return;
+            AppConfig& c=*tx.edit();
             /*Portal/AP passwords are handled by /api/security only.*/
-            AppConfig& c = _store->cfg;
             _copyParam(req, "wifiSsid",   c.wifiSsid,   sizeof(c.wifiSsid),   false);
             _copyParam(req, "wifiPass",   c.wifiPass,   sizeof(c.wifiPass),   true);
             _copyParam(req, "mqttServer", c.mqttServer, sizeof(c.mqttServer), false);
@@ -1270,10 +1328,7 @@ public:
                 (float)((int)(((c.highTemp - c.lowTemp) * 2.0f) + 0.0001f)) / 10.0f;
             if (!(c.tempHysteresis >= 0.0f)) c.tempHysteresis = 0.0f;
             if (c.tempHysteresis > maxHysteresis) c.tempHysteresis = maxHysteresis;
-            if (!_store->save()){
-                req->send(500, "text/plain", "Save failed");
-                return;
-            }
+            if(!_commitGeneral(req,tx,fanctl_tx::CommitMode::Reboot))return;
             /*Reply with a page that counts down and returns to the portal once
             the device is back (a plain-text reply left the browser stranded on
             /api/config). Works for changes that keep the same IP; a WiFi change
@@ -1288,7 +1343,7 @@ public:
                 "var n=10,e=document.getElementById('m');var t=setInterval(function(){"
                 "n--;e.textContent='Rebooting... back in '+n+'s';"
                 "if(n<=0){clearInterval(t);location.href='/';}},1000);</script></body></html>");
-            _rebootPending = true; _rebootAt = millis() + 2000;
+            _scheduleReboot(2000);
         });
 
         /*Security card (Device tab): portal password + rescue-AP SSID/password.
@@ -1296,7 +1351,9 @@ public:
         from the portal password. Changing them is optional. Applied on reboot.*/
         _server.on("/api/security", HTTP_POST, [this](AsyncWebServerRequest* req){
             if (!_auth(req)) return;
-            AppConfig& c = _store->cfg;
+            fanctl_tx::Candidate tx(nt_persist::sharedGate());
+            if(!_beginGeneral(req,tx))return;
+            AppConfig& c=*tx.edit();
             auto arg = [req](const char* k){ return req->hasParam(k, true) ? req->getParam(k, true)->value() : String(); };
             String wp = arg("webPass"), ap = arg("apPass"), ss = arg("apSsid");
             ss.trim();
@@ -1318,16 +1375,18 @@ public:
                 if (ss == ConfigStore::factoryApSsid()) c.apSsid[0] = '\0';
                 else strlcpy(c.apSsid, ss.c_str(), sizeof(c.apSsid));
             }
-            if (!_store->save()){ req->send(500, "text/plain", "Save failed"); return; }
+            if(!_commitGeneral(req,tx,fanctl_tx::CommitMode::Reboot))return;
             req->send(200, "application/json", "{\"ok\":true}");
-            _rebootPending = true; _rebootAt = millis() + 2000;
+            _scheduleReboot(2000);
         });
 
         /*Live temperature thresholds: the control loop reads cfg.highTemp/lowTemp
         each cycle, so these apply immediately — no reboot (unlike /api/config).*/
         _server.on("/api/thresholds", HTTP_POST, [this](AsyncWebServerRequest* req){
             if (!_auth(req)) return;
-            AppConfig& c = _store->cfg;
+            fanctl_tx::Candidate tx(nt_persist::sharedGate());
+            if(!_beginGeneral(req,tx))return;
+            AppConfig& c=*tx.edit();
             float hi = c.highTemp, lo = c.lowTemp;
             if (req->hasParam("highTemp", true))
                 hi = req->getParam("highTemp", true)->value().toFloat();
@@ -1342,25 +1401,25 @@ public:
                 (float)((int)(((hi - lo) * 2.0f) + 0.0001f)) / 10.0f;
             if (!(c.tempHysteresis >= 0.0f)) c.tempHysteresis = 0.0f;
             if (c.tempHysteresis > maxHysteresis) c.tempHysteresis = maxHysteresis;
-            if (!_store->save()){
-                req->send(500, "text/plain", "Save failed");
-                return;
-            }
+            const float appliedHyst=c.tempHysteresis;
+            if(!_commitGeneral(req,tx,fanctl_tx::CommitMode::Live))return;
             req->send(200, "application/json",
                       "{\"ok\":true,\"lowT\":" + String(lo, 1) +
                       ",\"highT\":" + String(hi, 1) +
-                      ",\"n\":" + String(c.tempHysteresis, 1) + "}");
+                      ",\"n\":" + String(appliedHyst, 1) + "}");
         });
 
         /*High-temperature alarm hysteresis: n is the reset band in deg C.
         It is constrained to 20% of HIGH_T - LOW_T and applied live.*/
         _server.on("/api/hysteresis", HTTP_POST, [this](AsyncWebServerRequest* req){
             if (!_auth(req)) return;
+            fanctl_tx::Candidate tx(nt_persist::sharedGate());
+            if(!_beginGeneral(req,tx))return;
+            AppConfig& c=*tx.edit();
             if (!req->hasParam("n", true)){
                 req->send(400, "text/plain", "Missing n");
                 return;
             }
-            AppConfig& c = _store->cfg;
             float n = req->getParam("n", true)->value().toFloat();
             float maxN =
                 (float)((int)(((c.highTemp - c.lowTemp) * 2.0f) + 0.0001f)) / 10.0f;
@@ -1369,13 +1428,11 @@ public:
                 return;
             }
             c.tempHysteresis = n;
-            if (!_store->save()){
-                req->send(500, "text/plain", "Save failed");
-                return;
-            }
+            const float resetT=c.highTemp-n;
+            if(!_commitGeneral(req,tx,fanctl_tx::CommitMode::Live))return;
             req->send(200, "application/json",
                       "{\"ok\":true,\"n\":" + String(n, 1) +
-                      ",\"resetT\":" + String(c.highTemp - n, 1) + "}");
+                      ",\"resetT\":" + String(resetT, 1) + "}");
         });
 
         /*PWM curve (Fan PWM Curve popup): n=floor(0..1), p=exponent(1..10),
@@ -1385,11 +1442,13 @@ public:
         (re)connect -- typically the Save-and-Restart of a broker change.*/
         _server.on("/api/cacert", HTTP_POST, [this](AsyncWebServerRequest* req){
             if (!_auth(req)) return;
-            AppConfig& c = _store->cfg;
+            fanctl_tx::Candidate tx(nt_persist::sharedGate());
+            if(!_beginGeneral(req,tx))return;
+            AppConfig& c=*tx.edit();
             if (req->hasParam("action", true) &&
                 req->getParam("action", true)->value() == "reset"){
                 c.caCert[0] = '\0';
-                if (!_store->save()){ req->send(500, "text/plain", "Save failed"); return; }
+                if(!_commitGeneral(req,tx,fanctl_tx::CommitMode::Live))return;
                 req->send(200, "application/json", "{\"ok\":true,\"custom\":false}");
                 return;
             }
@@ -1407,13 +1466,15 @@ public:
             }
             pem += "\n";   /*mbedTLS wants the PEM newline-terminated*/
             strlcpy(c.caCert, pem.c_str(), sizeof(c.caCert));
-            if (!_store->save()){ req->send(500, "text/plain", "Save failed"); return; }
+            if(!_commitGeneral(req,tx,fanctl_tx::CommitMode::Live))return;
             req->send(200, "application/json", "{\"ok\":true,\"custom\":true}");
         });
 
         _server.on("/api/pwmcurve", HTTP_POST, [this](AsyncWebServerRequest* req){
             if (!_auth(req)) return;
-            AppConfig& c = _store->cfg;
+            fanctl_tx::Candidate tx(nt_persist::sharedGate());
+            if(!_beginGeneral(req,tx))return;
+            AppConfig& c=*tx.edit();
             float n = c.pwmN, p = c.pwmP;
             if (req->hasParam("pwmN", true)) n = req->getParam("pwmN", true)->value().toFloat();
             if (req->hasParam("pwmP", true)) p = req->getParam("pwmP", true)->value().toFloat();
@@ -1422,10 +1483,7 @@ public:
                 return;
             }
             c.pwmN = n; c.pwmP = p;
-            if (!_store->save()){
-                req->send(500, "text/plain", "Save failed");
-                return;
-            }
+            if(!_commitGeneral(req,tx,fanctl_tx::CommitMode::Live))return;
             req->send(200, "application/json",
                       "{\"ok\":true,\"pwmN\":" + String(n, 3) +
                       ",\"pwmP\":" + String(p, 3) + "}");
@@ -1435,6 +1493,9 @@ public:
         Applied live (the control side reads cfg each cycle) -- no reboot.*/
         _server.on("/api/fanlogic", HTTP_POST, [this](AsyncWebServerRequest* req){
             if (!_auth(req)) return;
+            fanctl_tx::Candidate tx(nt_persist::sharedGate());
+            if(!_beginGeneral(req,tx))return;
+            AppConfig& c=*tx.edit();
             if (!req->hasParam("logic", true)){
                 req->send(400, "text/plain", "missing 'logic'");
                 return;
@@ -1444,11 +1505,8 @@ public:
                 req->send(400, "text/plain", "invalid logic (0-3)");
                 return;
             }
-            _store->cfg.fanAlarmLogic = (uint8_t)v;
-            if (!_store->save()){
-                req->send(500, "text/plain", "Save failed");
-                return;
-            }
+            c.fanAlarmLogic = (uint8_t)v;
+            if(!_commitGeneral(req,tx,fanctl_tx::CommitMode::Live))return;
             req->send(200, "application/json", "{\"ok\":true,\"logic\":" + String(v) + "}");
         });
 
@@ -1456,6 +1514,9 @@ public:
         2=door 3=fan). Applied live by the control router -- no reboot.*/
         _server.on("/api/relays", HTTP_POST, [this](AsyncWebServerRequest* req){
             if (!_auth(req)) return;
+            fanctl_tx::Candidate tx(nt_persist::sharedGate());
+            if(!_beginGeneral(req,tx))return;
+            AppConfig& c=*tx.edit();
             uint8_t nm[4];
             for (int i = 0; i < 4; i++){
                 String k = "r" + String(i);
@@ -1470,41 +1531,59 @@ public:
                         req->send(400, "text/plain", "mutual exclusion: one alarm on two relays");
                         return;
                     }
-            for (int i = 0; i < 4; i++) _store->cfg.relayMap[i] = nm[i];
-            if (!_store->save()){ req->send(500, "text/plain", "Save failed"); return; }
+            for (int i = 0; i < 4; i++) c.relayMap[i] = nm[i];
+            if(!_commitGeneral(req,tx,fanctl_tx::CommitMode::Live))return;
             req->send(200, "application/json", "{\"ok\":true}");
         });
 
-        /*OTA: upload handler streams the .bin into the OTA partition.*/
+        /*OTA: one authenticated request owns Update from begin through end/abort.
+          AsyncTCP serializes these callbacks. No control mutex is held. */
         _server.on("/update", HTTP_POST,
             [this](AsyncWebServerRequest* req){
                 if (!_auth(req)) return;
-                bool ok = !Update.hasError();
-                req->send(ok ? 200 : 500, "text/plain",
-                          ok ? "OTA OK. Rebooting..." : "OTA FAILED");
-                if (ok) { _rebootPending = true; _rebootAt = millis() + 1500; }
+                if(_otaOwner!=req){req->send(503,"text/plain","OTA busy or no accepted upload");return;}
+                const bool ok=_otaComplete&&!_otaFailed;
+                if(!ok)_abortOta();
+                if(!Update.isRunning())_forgetOta();
+                req->send(ok?200:500,"text/plain",ok?"OTA OK. Rebooting...":"OTA FAILED");
             },
-            [this](AsyncWebServerRequest* req, String filename, size_t index,
+            [this](AsyncWebServerRequest* req, String, size_t index,
                    uint8_t* data, size_t len, bool final){
-                /*Chunks are flashed before the final handler runs: check
-                origin + auth here too, or a cross-site upload would still
-                write the image.*/
                 if (!_sameOrigin(req) || !req->authenticate("admin", _store->cfg.webPass)) return;
-                if (index == 0){
-                    Serial.printf("\nOTA start: %s", filename.c_str());
-                    Update.begin(UPDATE_SIZE_UNKNOWN);
+                if(index==0){
+                    if(_otaOwner){if(_otaOwner==req&&!_otaComplete)_abortOta();return;}
+                    auto lease=nt_persist::sharedGate().tryAcquire(nt_persist::Kind::Ota);
+                    if(!lease)return;
+                    _otaOwner=req;_otaLease=lease;_otaBytes=0;_otaComplete=false;_otaFailed=false;
+                    req->onDisconnect([this,req,lease](){
+                        if(_otaOwner!=req)return;
+                        if(nt_persist::sharedGate().current(lease))_abortOta();
+                        if(!Update.isRunning())_forgetOta();
+                    });
+                    if(!Update.begin(UPDATE_SIZE_UNKNOWN)){_abortOta();return;}
                 }
-                if (len) Update.write(data, len);
-                if (final){
-                    if (Update.end(true)) Serial.printf("\nOTA done: %u bytes", index + len);
-                    else Update.printError(Serial);
+                if(_otaOwner!=req||_otaFailed||_otaComplete||
+                   !nt_persist::sharedGate().current(_otaLease))return;
+                if(index!=_otaBytes||len>SIZE_MAX-_otaBytes||(len&&(!data||Update.write(data,len)!=len))){
+                    _abortOta();return;
+                }
+                _otaBytes+=len;
+                if(final){
+                    if(!_otaBytes||!Update.end(true)){_abortOta();return;}
+                    _otaComplete=nt_persist::sharedGate().finish(_otaLease,nt_persist::Finish::RebootPending);
+                    if(_otaComplete)_scheduleReboot(1500); // also if final response disconnects
+                    else _otaFailed=true;
                 }
             });
 
         _server.on("/reboot", HTTP_POST, [this](AsyncWebServerRequest* req){
             if (!_auth(req)) return;
+            auto lease=nt_persist::sharedGate().tryAcquire(nt_persist::Kind::Reboot);
+            if(!lease||!nt_persist::sharedGate().finish(lease,nt_persist::Finish::RebootPending)){
+                req->send(503,"text/plain","Configuration or OTA busy; recovery required");return;
+            }
             req->send(200, "text/plain", "Rebooting...");
-            _rebootPending = true; _rebootAt = millis() + 1000;
+            _scheduleReboot(1000);
         });
 
         _server.begin();
@@ -1514,7 +1593,9 @@ public:
 
     /*Call from loop(): deferred reboot so HTTP responses flush first.*/
     void handle(){
-        if (_rebootPending && (int32_t)(millis() - _rebootAt) >= 0){
+        if (_rebootPending.load(std::memory_order_acquire) &&
+            nt_persist::sharedGate().owner()==nt_persist::Kind::RebootPending &&
+            (int32_t)(millis() - _rebootAt.load(std::memory_order_relaxed)) >= 0){
             Serial.println("\nRebooting (web portal request)...");
             ESP.restart();
         }

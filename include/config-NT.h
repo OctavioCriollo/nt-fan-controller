@@ -101,11 +101,6 @@ public:
         if (cfg.pubSecs < 1 || cfg.pubSecs > 300) cfg.pubSecs = 1;
     }
 
-    bool save(){
-        // A false result is not a rollback; caller must treat flash as possibly
-        // partially updated. Legacy live-config mutation is a separate gate.
-        return fanctl_nvs::save(cfg,CFG_NAMESPACE)==fanctl_nvs::SaveResult::Ok;
-    }
     /*Rescue-AP name: the configured one, or the factory "NT-FAN-XXXX" built
     from the last two bytes of the eFuse MAC (tells nearby boards apart).*/
     static String factoryApSsid() {
@@ -124,10 +119,11 @@ public:
     }
     bool apFactory() const { return !strcmp(cfg.apPass, FACTORY_AP_PASS); }   /*reminder only*/
 
-    void factoryReset(){
-        _prefs.begin(CFG_NAMESPACE, false);
-        _prefs.clear();
-        _prefs.end();
-        load();
+    // Caller owns the shared Reset lease. Do not mutate live pointers;
+    // successful physical reset is followed by reboot, which calls load().
+    bool factoryReset(){
+        fanctl_nvs::Handle h;
+        if(!h.open(CFG_NAMESPACE,NVS_READWRITE))return false;
+        return nvs_erase_all(h.get())==ESP_OK&&nvs_commit(h.get())==ESP_OK;
     }
 };

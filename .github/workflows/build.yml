@@ -64,6 +64,9 @@ jobs:
           g++ -std=c++11 -Wall -Wextra -Werror -pedantic -pthread -Itests/fanctl-nvs-fake -Iinclude tests/fanctl_config_candidate_test.cpp -o /tmp/fanctl_config_candidate_test
           /tmp/fanctl_config_candidate_test
 
+      - name: Check actual persistence route wiring
+        run: node tests/persistence_route_wiring_test.cjs
+
       - name: Install PlatformIO
         run: pip install platformio
 

@@ -136,12 +136,18 @@ TaskHandle_t controlTaskHandle;
 void controlTask(void*);
 bool fanGeneralAlarm();   /*general fan alarm per cfg.fanAlarmLogic (0=OR/1=AND/2=FAN1/3=FAN2)*/
 void applyRelayMapping();   /*point each alarm actuator at its NVS-mapped relay*/
-/*Broker CA for TLS: the NVS-stored PEM when one was uploaded from the portal,
-else the compiled-in factory CA. cfg lives for the whole runtime, so the
-pointer stays valid for the TLS session.*/
-const char* activeCaCert(){
-  return configStore.cfg.caCert[0] ? configStore.cfg.caCert : CA_CERT;
+/*The network owner snapshots the CA only before a new connection.
+  A portal save must never mutate a PEM buffer currently used by TLS. */
+#ifndef MQTT_TLS_INSECURE
+static char tlsCaSnapshot[sizeof(AppConfig::caCert)];
+static bool prepareCaCert(){
+  if(stateMutex&&xSemaphoreTake(stateMutex,pdMS_TO_TICKS(500))!=pdTRUE)return false;
+  memcpy(tlsCaSnapshot,configStore.cfg.caCert,sizeof(tlsCaSnapshot));
+  if(stateMutex)xSemaphoreGive(stateMutex);
+  WIFIClient.setCACert(tlsCaSnapshot[0]?tlsCaSnapshot:CA_CERT);
+  return true;
 }
+#endif
 
 void setup(){
   serial_setup(115200);
@@ -202,7 +208,7 @@ void setup(){
     #ifdef MQTT_TLS_INSECURE
     WIFIClient.setInsecure();   /*Diagnostics only: no certificate validation*/
     #else
-    WIFIClient.setCACert(activeCaCert());
+    prepareCaCert(); // setup, before portal/control mutex creation
     #endif
     configTime((long)(configStore.cfg.tzOffset*3600), DAYLIGHT_OFFSET_SEC, NTP_SERVER);
     /*Real-cert TLS validates the broker certificate's dates against the
@@ -294,7 +300,7 @@ void setup(){
   /*Item H: web portal (station or AP-rescue mode). Status callback
   copies live values under the state mutex.*/
   ai_cfg::apiInit();
-  webPortal.begin(configStore, [](JsonDocument& doc){
+  webPortal.begin(configStore, stateMutex, [](JsonDocument& doc){
     if(xSemaphoreTake(stateMutex, pdMS_TO_TICKS(500)) == pdTRUE){
       doc["temp"]      = temp1.temperature();   /*cached: no OneWire here*/
       doc["pwm1"]      = speedFan1.value();
@@ -311,6 +317,8 @@ void setup(){
       doc["fanLogic"]  = configStore.cfg.fanAlarmLogic;
       JsonArray _rm = doc["relayMap"].to<JsonArray>();   /*OUT1-4 -> assigned signal*/
       for(int i = 0; i < 4; i++) _rm.add(configStore.cfg.relayMap[i]);
+      doc["highT"] = configStore.cfg.highTemp;
+      doc["lowT"] = configStore.cfg.lowTemp;
       xSemaphoreGive(stateMutex);
     }
     doc["rssi"]    = WiFi.RSSI();
@@ -322,8 +330,6 @@ void setup(){
     doc["node"]    = String(configStore.cfg.mqttOperator) + "/" +
                      configStore.cfg.mqttCity + "/" + configStore.cfg.mqttSite +
                      "/" + configStore.cfg.mqttSubsystem;
-    doc["highT"]   = configStore.cfg.highTemp;
-    doc["lowT"]    = configStore.cfg.lowTemp;
     doc["mqtt"]    = g_mqttUp;
     /*Network-tab status pills: STA link, rescue-AP flag and the IP to show.*/
     doc["wifi"]    = WiFi.isConnected();
@@ -542,15 +548,24 @@ void loop() {
   works in AP mode): BOOT held LOW continuously for FACTORY_RESET_MS.*/
   {
     static ulong bootHeldSince = 0;
+    static bool resetAttempted=false;
     if (digitalRead(FACTORY_RESET_PIN) == LOW){
       if (!bootHeldSince){ bootHeldSince = millis(); Serial.println("\nBOOT held: factory reset in 10 s (release to cancel)"); }
-      else if (millis() - bootHeldSince >= FACTORY_RESET_MS){
-        Serial.println("\nFACTORY RESET: restoring defaults and rebooting");
-        if(!ai_cfg::factoryResetAi()) Serial.println("\nAI_CFG factory_reset=failed; storage requires attention");
-        configStore.factoryReset();
-        ESP.restart();
+      else if (!resetAttempted&&millis() - bootHeldSince >= FACTORY_RESET_MS){
+        auto lease=nt_persist::sharedGate().tryPhysicalReset();
+        if(lease){
+          resetAttempted=true;
+          Serial.println("\nFACTORY RESET: restoring defaults");
+          const bool aiOk=ai_cfg::factoryResetAi();
+          const bool generalOk=configStore.factoryReset();
+          if(aiOk&&generalOk&&nt_persist::sharedGate().finish(lease,nt_persist::Finish::RebootPending))ESP.restart();
+          else{
+            nt_persist::sharedGate().finish(lease,nt_persist::Finish::RecoveryRequired);
+            Serial.println("\nFACTORY RESET failed; active settings retained; release BOOT before retry");
+          }
+        }
       }
-    } else bootHeldSince = 0;
+    } else {bootHeldSince=0;resetAttempted=false;}
   }
   ai_cfg::diagnosticsTick();   /* two bounded, non-secret samples; no stateMutex */
   webPortal.handle();
@@ -597,11 +612,6 @@ void loop() {
     /*Codigo para conexion MQTT y envio de Data
     /*================================================================*/
     if(wifi_check_connection(ssid,password,2)){
-      #ifdef MQTT_TLS_INSECURE
-      WIFIClient.setInsecure();
-      #else
-      WIFIClient.setCACert(activeCaCert());
-      #endif
       /*Reconnect backoff: with the broker down, a TLS handshake every
       second churns ~40 KB of heap per attempt and blocks this task for
       seconds, starving AsyncTCP. Retry at most every MQTT_RETRY_MS; an
@@ -610,7 +620,13 @@ void loop() {
       bool mqttReady = mqtt.client.connected();
       if(!mqttReady && millis() - lastMqttAttempt >= MQTT_RETRY_MS){
         lastMqttAttempt = millis();
+        WIFIClient.stop(); // old TLS session is not active when taking a new CA snapshot
+        #ifdef MQTT_TLS_INSECURE
+        WIFIClient.setInsecure();
         mqttReady = mqtt.connect(1);
+        #else
+        if(prepareCaCert())mqttReady = mqtt.connect(1);
+        #endif
       }
       if(mqttReady && haveSnapshot)
         mqtt.publish(true,snapshot);

@@ -1,6 +1,6 @@
 #pragma once
 // Transport-independent ownership of configuration / flash operations.
-// Not yet wired into firmware routes. No flash or control lock inside this gate.
+// Shared by general/AI configuration, OTA, reboot and physical reset. No I/O inside.
 #include <atomic>
 #include <stdint.h>
 
@@ -39,6 +39,14 @@ public:
         if(!state_.compare_exchange_strong(old,next,std::memory_order_acq_rel,std::memory_order_acquire))return {};
         return Lease(this,next);
     }
+    // Explicit physical BOOT recovery only, after completed/aborted I/O.
+    Lease tryPhysicalReset(){
+        uint32_t old=state_.load(std::memory_order_acquire);
+        if((kind(old)!=Kind::Idle&&kind(old)!=Kind::RecoveryRequired)||(old>>4)==maxGeneration)return {};
+        const uint32_t next=(((old>>4)+1u)<<4)|static_cast<uint32_t>(Kind::Reset);
+        if(!state_.compare_exchange_strong(old,next,std::memory_order_acq_rel,std::memory_order_acquire))return {};
+        return Lease(this,next);
+    }
     bool current(const Lease& l)const{
         return l.gate_==this&&bool(l)&&state_.load(std::memory_order_acquire)==l.word_;
     }
@@ -57,8 +65,7 @@ public:
         return state_.compare_exchange_strong(old,(l.word_&~mask)|static_cast<uint32_t>(next),
             std::memory_order_acq_rel,std::memory_order_acquire);
     }
-    // Terminal states deliberately have no generic release/reset method.
-    // A separate, supervised recovery/BOOT/OTA policy must be designed
-    // before integration; never release while flash I/O may still be running.
+    // No generic release of terminal states. Recovery requires physical BOOT.
 };
+inline Gate& sharedGate(){static Gate gate;return gate;}
 }

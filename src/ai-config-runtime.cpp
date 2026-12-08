@@ -1,4 +1,5 @@
 #include "ai-config-runtime.h"
+#include "persistence-owner.h"
 #include "ai-config-service.h"
 #include "ai-config-api-runtime.h"
 #include "ai-config-api-job.h"
@@ -41,6 +42,11 @@ void report(const char* phase){
 void bootInspect(){
     // Called after controller task, portal and tachometer initialization.
     // Read-only; do not persist defaults or enable inference.
+    auto lease=nt_persist::sharedGate().tryAcquire(nt_persist::Kind::Ai);
+    if(!lease){
+        Serial.println("\nAI_CFG boot_inspect=busy");
+        start=millis();later=false;started=true;return;
+    }
     {
         std::unique_ptr<uint8_t[]> buf(new(std::nothrow) uint8_t[kPayloadMax]);
         if(buf){
@@ -51,11 +57,15 @@ void bootInspect(){
         }else Serial.println("\nAI_CFG storage=no_memory source=unavailable inference=disabled");
     }
     report("boot");
+    nt_persist::sharedGate().finish(lease);
     start=millis();later=false;started=true;
 }
 void diagnosticsTick(){
     if(started&&!later&&uint32_t(millis()-start)>=300000u){
+        auto lease=nt_persist::sharedGate().tryAcquire(nt_persist::Kind::Ai);
+        if(!lease)return;
         later=true;report("5min");
+        nt_persist::sharedGate().finish(lease);
     }
 }
 bool factoryResetAi(){return service.resetAi();}
@@ -113,8 +123,14 @@ unsigned apiResult(uint32_t ticket,String& body){
     return code;
 }
 void apiTick(){
+    nt_persist::Gate::Lease lease;
     {
-        ApiLock l;if(!l||!job.claim(millis()))return;
+        ApiLock l;if(!l)return;
+        job.expire(millis());
+        if(job.phase()!=Phase::Queued)return;
+        lease=nt_persist::sharedGate().tryAcquire(nt_persist::Kind::Ai);
+        if(!lease)return; // queued operation retains its bounded expiry
+        if(!job.claim(millis())){nt_persist::sharedGate().finish(lease);return;}
     }
     // Only Arduino loop calls execute. Async handlers see Running and never
     // touch the job payload/reply until finish publishes under the same lock.
@@ -123,6 +139,7 @@ void apiTick(){
     if(apiMutex&&xSemaphoreTake(apiMutex,portMAX_DELAY)==pdTRUE){
         job.finish(millis());xSemaphoreGive(apiMutex);
     }
+    nt_persist::sharedGate().finish(lease);
 }
 }
 

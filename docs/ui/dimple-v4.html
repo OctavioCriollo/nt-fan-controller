@@ -12,7 +12,7 @@ body{margin:0;background:#0b111f}
 .nav4{position:relative;height:82px;margin-top:5px;isolation:isolate}
 .surface4{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .bulb4{position:absolute;top:8px;left:41.6667%;transform:translateX(-50%);width:40px;height:40px;border:0;border-radius:50%;background:radial-gradient(circle at 45% 40%,#fff 25%,#f4ffff 65%,#bbf7ff 100%);color:#07546b;display:grid;place-items:center;box-shadow:0 0 7px 3px #a5f3fcdd,0 0 18px 7px #22d3eeba,0 0 34px 12px #0891b255;pointer-events:none;z-index:2}
-.bulb4 svg{width:22px;height:22px}
+.bulb4 svg{width:21px;height:21px}
 .buttons4{position:absolute;inset:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));z-index:3}
 .tab4{appearance:none;border:0;background:none;color:#9caec5;position:relative;min-width:0;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent}
 .tab4 svg{position:absolute;width:21px;height:21px;top:30px;left:50%;transform:translateX(-50%);transition:opacity .13s}
@@ -32,6 +32,6 @@ buttons.innerHTML=tabs.map(t=>`<button class="tab4" aria-label="${t[0]}" aria-pr
 function geom(w,p){const l=Math.max(9,p-49),r=Math.min(w-9,p+49),a=p-l,b=r-p;return `M0 34 Q0 18 9 18 H${l} C${l+a*.34} 18 ${p-a*.60} 38 ${p-a*.31} 47 C${p-a*.13} 54 ${p+b*.13} 54 ${p+b*.31} 47 C${p+b*.60} 38 ${r-b*.34} 18 ${r} 18 H${w-9} Q${w} 18 ${w} 34 V65 Q${w} 80 ${w-15} 80 H15 Q0 80 0 65Z`;}
 function draw(){const w=nav.clientWidth||360,p=w*Math.max(1/12,Math.min(11/12,x));surface.setAttribute("viewBox",`0 0 ${w} 82`);const d=geom(w,p);bar.setAttribute("d",d);mask.setAttribute("d",d);light.setAttribute("cx",p);bulb.style.left=(p/w*100)+"%";}
 function animate(){const target=(active+.5)/6;v=(v+(target-x)*.085)*.74;x+=v;if(Math.abs(target-x)<.0002&&Math.abs(v)<.0002){x=target;v=0;draw();raf=0;return}draw();raf=requestAnimationFrame(animate)}
-function select(i){active=i;[...buttons.children].forEach((b,j)=>{b.classList.toggle("active",i===j);b.setAttribute("aria-pressed",String(i===j))});bulb.innerHTML=`<svg viewBox="0 0 24 24">${tabs[i][2]}</svg>`;if(matchMedia("(prefers-reduced-motion: reduce)").matches){cancelAnimationFrame(raf);raf=0;x=(i+.5)/6;v=0;draw()}else if(!raf)raf=requestAnimationFrame(animate)}
+function select(i){active=i;[...buttons.children].forEach((b,j)=>{b.classList.toggle("active",i===j);b.setAttribute("aria-pressed",String(i===j))});bulb.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${tabs[i][1]}</svg>`;if(matchMedia("(prefers-reduced-motion: reduce)").matches){cancelAnimationFrame(raf);raf=0;x=(i+.5)/6;v=0;draw()}else if(!raf)raf=requestAnimationFrame(animate)}
 [...buttons.children].forEach((b,i)=>b.addEventListener("click",()=>select(i)));select(2);draw();if(typeof ResizeObserver!=="undefined")new ResizeObserver(draw).observe(nav);
 </script></body></html>

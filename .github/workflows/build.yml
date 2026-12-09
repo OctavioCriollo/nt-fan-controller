@@ -70,6 +70,10 @@ jobs:
         run: |
           g++ -std=c++11 -Wall -Wextra -Werror -Iinclude tests/ai_mock_telemetry_projection_test.cpp -o /tmp/ai_mock_telemetry_projection_test
           /tmp/ai_mock_telemetry_projection_test
+      - name: Test control observation policy
+        run: |
+          g++ -std=c++11 -Wall -Wextra -Werror -Iinclude tests/ai_control_observation_test.cpp -o /tmp/ai_control_observation_test
+          /tmp/ai_control_observation_test
       - name: Test AI portal controls
         run: node tests/ai_portal_controls_test.cjs
 
@@ -93,7 +97,10 @@ jobs:
         run: cp include/secrets.h.example include/secrets.h
 
       - name: Build
-        run: pio run
+        run: pio run -e nodemcu-32s
+
+      - name: Compile experimental AI telemetry capture (never uploaded)
+        run: pio run -e nodemcu-32s-ai-mock-ci
 
       - name: Inspect generated partition layout
         run: python tests/inspect_ai_nvs_partition.py
@@ -102,4 +109,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: firmware
-          path: .pio/build/*/firmware.bin
+          path: .pio/build/nodemcu-32s/firmware.bin

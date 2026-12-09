@@ -234,6 +234,9 @@ private:
     OneWire _oneWire;
     DeviceAddress _addr;    /*ROM Code 64 bits or 8 Bytes*/
     DallasTemperature sensor;
+#if defined(NT_AI_MOCK_CAPTURE) && NT_AI_MOCK_CAPTURE
+    bool _lastRequestAccepted = false;  // Not confirmation of conversion.
+#endif
     float _temperature;
     float _upper;
     float _lower;
@@ -298,7 +301,13 @@ public:
     delivering a valid reading. NAN is what telemetry/dashboard report (JSON
     null) and what the control loop treats as failsafe -- never a stale
     last-good value.*/
+#if defined(NT_AI_MOCK_CAPTURE) && NT_AI_MOCK_CAPTURE
+    bool lastTemperatureRequestAccepted() const { return _lastRequestAccepted; }
+#endif
     float readTemperature() {
+#if defined(NT_AI_MOCK_CAPTURE) && NT_AI_MOCK_CAPTURE
+        _lastRequestAccepted = false;
+#endif
         /*Re-acquire the ROM address whenever the current one stops
         answering: recovers a sensor that was absent at boot or hot-swapped
         for a different one, with no reboot. getAddress() rescans the bus.*/
@@ -311,7 +320,11 @@ public:
             }
             sensor.setResolution(_addr, _resolution);
         }
+#if defined(NT_AI_MOCK_CAPTURE) && NT_AI_MOCK_CAPTURE
+        _lastRequestAccepted = static_cast<bool>(sensor.requestTemperaturesByAddress(_addr));
+#else
         sensor.requestTemperaturesByAddress(_addr);
+#endif
         float t = sensor.getTempC(_addr);
         /*Reject the -127 disconnect sentinel and physically impossible
         values (DS18B20 range is -55..125 C); a transient CRC error can

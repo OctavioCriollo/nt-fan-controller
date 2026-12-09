@@ -29,6 +29,9 @@ include/secrets.h.example and fill in real values.*/
 #include "web-NT.h"
 #include "ai-config-runtime.h"
 #include "ai-config-api-runtime.h"
+#if defined(NT_AI_MOCK_CAPTURE) && NT_AI_MOCK_CAPTURE
+#include "ai-control-observation.h"
+#endif
 
 #define FW_VERSION "6.0"
 /*MQTT client id and topics are built at boot from NVS config
@@ -132,6 +135,17 @@ void IRAM_ATTR isr2(){
 /*Item F globals: defined here so setup() can reference them; the task
 implementation lives after the control-cycle function below.*/
 SemaphoreHandle_t stateMutex;
+#if defined(NT_AI_MOCK_CAPTURE) && NT_AI_MOCK_CAPTURE
+static nt_ai_mock::ControlTemperatureSample latestControlTemperature{};
+
+bool nt_ai_mock::tryCopyControlTemperature(ControlTemperatureSample& out) {
+  out = {};
+  if (!stateMutex || xSemaphoreTake(stateMutex, 0) != pdTRUE) return false;
+  out = latestControlTemperature;
+  xSemaphoreGive(stateMutex);
+  return true;
+}
+#endif
 TaskHandle_t controlTaskHandle;
 void controlTask(void*);
 bool fanGeneralAlarm();   /*general fan alarm per cfg.fanAlarmLogic (0=OR/1=AND/2=FAN1/3=FAN2)*/
@@ -399,6 +413,9 @@ void runControlCycle(){
 bool doorCabinet = doorOpenMon.readPin();
 static bool highTempAlarmActive = false;
 float tempCabinet = temp1.readTemperature();
+#if defined(NT_AI_MOCK_CAPTURE) && NT_AI_MOCK_CAPTURE
+const std::uint32_t observationReadMs = millis();
+#endif
 
 /*PROCESSING PARAMETERS
 ======================================================*/
@@ -495,6 +512,11 @@ else{                       fan2.status.setAlm(NOT_ALARM); fan2.status.setCode(F
 
 /*Alarm signals -- the logic stays in each actuator's status (for the JSON).*/
 bool tempAlm = temp1.status.alm();
+#if defined(NT_AI_MOCK_CAPTURE) && NT_AI_MOCK_CAPTURE
+// Control task already holds stateMutex; do not read the sensor again.
+latestControlTemperature = nt_ai_mock::observeControlTemperature(
+    observationReadMs, temp1.lastTemperatureRequestAccepted(), tempCabinet, tempAlm);
+#endif
 bool doorAlm = doorCabinet;
 bool fanAlm  = fanGeneralAlarm();
 fanAlarm.status.setAlm(fanAlm);

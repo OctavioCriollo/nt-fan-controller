@@ -39,7 +39,13 @@ Design notes:
 #include <ArduinoJson.h>
 #include <esp_mac.h>
 #include "config-NT.h"
+#include "fanctl-config-candidate.h"
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
 #include "portal-chunk-stream.h"
+#include "ai-config-api-runtime.h"
+#include "ai-config-api-job.h"
+#include "ai-config-http-policy.h"
 
 static const char PORTAL_HTML[] PROGMEM = R"HTML(
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
@@ -240,6 +246,9 @@ button:hover{filter:brightness(1.08)}
 @media(max-width:520px){.grid{grid-template-columns:1fr}.span2{grid-column:auto}.fgrid{grid-template-columns:1fr}
 .metric .val{font-size:1.45rem}
 header{justify-content:center;text-align:center}.brand{justify-content:center}.conn{margin:0 auto}.tags{justify-content:center}}
+
+/* AI monitoring draft workspace, scoped to its own pane. */
+#pane-ai .ai-module{margin-top:12px}#pane-ai label:not(.aim-mode):not(.aim-check){display:block;margin:12px 0 5px;color:var(--mut);font-size:.82rem}#pane-ai input:not([type=radio]):not([type=checkbox]),#pane-ai textarea{width:100%;max-width:100%;min-width:0;background:var(--bg2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:10px;box-sizing:border-box}#pane-ai textarea{font-family:Arial,sans-serif;font-size:.9rem;resize:vertical}#pane-ai .aim-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}#pane-ai .aim-mode{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;background:var(--bg2);border:1px solid var(--line);border-radius:9px;cursor:pointer;text-align:center;min-width:0}#pane-ai .aim-mode:has(input:checked){border-color:var(--accent);background:var(--card2)}#pane-ai .aim-mode svg{width:25px;height:25px;fill:none;stroke:var(--accent);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}#pane-ai .aim-mode:nth-child(2) svg{stroke:var(--ok)}#pane-ai .aim-mode:nth-child(3) svg{stroke:var(--warn)}#pane-ai .aim-mode small{color:var(--mut);font-size:.66rem}#pane-ai .aim-mode b{font-size:.78rem}#pane-ai .aim-mode input,#pane-ai .aim-check input{width:auto;accent-color:var(--accent)}#pane-ai .aim-check{display:flex;align-items:center;gap:8px;margin:12px 0}#pane-ai [hidden]{display:none!important}#pane-ai button{margin-top:10px}#pane-ai button:disabled{opacity:.5;cursor:not-allowed}#pane-ai pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg2);padding:12px;border-radius:8px;font-size:.72rem}
 </style></head><body><div class="wrap">
 <header>
 <div class="brand">
@@ -416,7 +425,45 @@ header{justify-content:center;text-align:center}.brand{justify-content:center}.c
 </section>
 </div>
 
-<div class="tabpane" id="pane-ai"><section><h2>AI</h2><p class="hint">Reserved for future AI functions. No AI inference or control is enabled.</p></section></div>
+<div class="tabpane" id="pane-ai">
+<section class="ai-intro"><h2>AI Monitoring</h2><p class="hint">AI-assisted operational monitoring, contextual diagnostics and equipment analysis.</p><p class="hint">Preview mode &middot; AI inference is disabled.</p><p class="hint" id="aim-save-note">Saving is disabled until storage validation and portal integration are complete.</p></section>
+<section class="ai-module"><h2><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="var(--accent)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 1v3M16 1v3M8 20v3M16 20v3M1 8h3M1 16h3M20 8h3M20 16h3M7 16l3-8 3 8m-5-3h4M16 8v8"/></g></svg>AI Engine</h2><p class="hint">Intelligence engine for telemetry interpretation, equipment diagnostics and operational analysis.</p>
+<label for="aim-provider">Provider</label><select id="aim-provider"><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="google">Google</option><option value="deepseek">DeepSeek</option><option value="compatible">Compatible gateway</option></select>
+<label for="aim-model">Model identifier</label><input id="aim-model" maxlength="120" placeholder="Model identifier">
+<label for="aim-route">Connection architecture</label><select id="aim-route"><option value="undecided">Not configured</option><option value="gateway">AI Gateway</option><option value="direct">Direct HTTPS</option></select>
+<p class="hint">Connection status: not configured.</p><button type="button" id="aim-save-engine" disabled aria-describedby="aim-save-note">Save</button></section>
+<section class="ai-module"><h2><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill-rule="evenodd" d="M9 3h6a2 2 0 012 2h2a2 2 0 012 2v13a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012-2zm0 2v2h6V5H9zM5 7v13h14V7h-2v2H7V7H5z"/><path d="M7 12h2v2H7zm4 0h6v2h-6zM7 16h2v2H7zm4 0h6v2h-6z"/></svg>Monitoring Profile</h2><p class="hint">Operational objectives, monitoring scope and analytical behaviour of the AI assistant.</p>
+<label for="aim-name">Assistant name</label><input id="aim-name" maxlength="64" placeholder="Monitoring assistant">
+<label for="aim-objectives">Objectives and scope</label><textarea id="aim-objectives" maxlength="1024" rows="3" placeholder="What should the assistant monitor?"></textarea>
+<label for="aim-instructions">Instructions</label><textarea id="aim-instructions" maxlength="2048" rows="4" placeholder="Responsibilities, limitations and response style"></textarea>
+<label for="aim-language">Response language</label><select id="aim-language"><option value="en">English</option><option value="es">Español</option><option value="auto">Automatic</option></select><button type="button" id="aim-save-profile" disabled aria-describedby="aim-save-note">Save</button></section>
+<section class="ai-module"><h2><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5C8 2 5 3 2 4v15c4-1 7 0 10 2 3-2 6-3 10-2V4c-3-1-6-2-10 1v16M5 8l4 1M5 12l4 1M15 9l4-1M15 13l4-1"/><path d="M2 22h20" stroke-width="1.2"/></g></svg>Knowledge &amp; Context</h2><p class="hint">Technical specifications, equipment characteristics and operational knowledge used for contextual analysis.</p>
+<label for="aim-equipment">Equipment and monitored channels</label><textarea id="aim-equipment" maxlength="1024" rows="3" placeholder="Equipment, sensors, channel descriptions and units"></textarea>
+<label for="aim-context">Technical specifications and context</label><textarea id="aim-context" maxlength="2048" rows="4" placeholder="Static reference notes; never enter secrets"></textarea><button type="button" id="aim-save-knowledge" disabled aria-describedby="aim-save-note">Save</button></section>
+<section class="ai-module"><h2><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2C7 2 3 4 3 6s4 4 9 4 9-2 9-4-4-4-9-4zM3 9v4c0 2 4 4 9 4s9-2 9-4V9c-2 2-5 3-9 3s-7-1-9-3zm0 7v2c0 2 4 4 9 4s9-2 9-4v-2c-2 2-5 3-9 3s-7-1-9-3z"/></svg>AI Memory</h2><p class="hint">Retention and retrieval of historical interactions, operational events and analytical context.</p>
+<div class="aim-modes" role="group" aria-label="Primary memory">
+<label class="aim-mode"><input type="radio" name="aim-memory" value="cloud" checked><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 16a4 4 0 0 0-.6-8A7 7 0 0 0 6 10a4 4 0 0 0 0 8h14"/></svg><b>Remote</b><small>External service</small></label>
+<label class="aim-mode"><input type="radio" name="aim-memory" value="lan"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01"/></svg><b>LAN</b><small>Local server</small></label>
+<label class="aim-mode"><input type="radio" name="aim-memory" value="device"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v2m6-2v2M9 20v2m6-2v2M2 9h2m-2 6h2M20 9h2m-2 6h2"/></svg><b>On-device</b><small>Bounded RAM</small></label>
+</div><div id="aim-remote"><label for="aim-endpoint">Memory endpoint (no credentials)</label><input id="aim-endpoint" maxlength="180" placeholder="https://memory.example.invalid"><label for="aim-namespace">Device namespace</label><input id="aim-namespace" maxlength="64" placeholder="Device identifier"><label for="aim-context-budget">Retrieved context cap (KiB)</label><input type="number" id="aim-context-budget" min="1" max="8" value="4"><label class="aim-check"><input type="checkbox" id="aim-fallback" checked> Allow on-device fallback</label><button type="button" disabled>Test memory connection</button></div>
+<div id="aim-local"><label for="aim-count">Maximum interactions</label><select id="aim-count"><option value="3">3</option><option value="5" selected>5</option><option value="10">10</option></select><label for="aim-budget">Text byte budget (KiB)</label><select id="aim-budget"><option value="4">4</option><option value="8">8</option></select><p class="hint" id="aim-estimate" aria-live="polite"></p></div>
+<button type="button" id="aim-save-memory" disabled aria-describedby="aim-save-note">Save</button>
+</section>
+<section class="ai-module"><h2><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="var(--accent)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="8"/><path d="m16 16 6 6M6 7l8 2-6 5-2-7m2 7 6-5" stroke-width="1.2"/><g fill="var(--accent)" stroke="none"><circle cx="6" cy="7" r="1.7"/><circle cx="14" cy="9" r="1.7"/><circle cx="8" cy="14" r="1.7"/></g></g></svg>AI Analysis</h2><p class="hint">Read-only interpretation of telemetry, equipment conditions and operational anomalies.</p><button type="button" disabled>Run analysis</button><p class="hint">Analysis unavailable in preview mode.</p><button type="button" id="aim-preview">Preview configuration draft</button><pre id="aim-draft" hidden aria-live="polite"></pre><p class="hint">Draft configuration is temporary. Reloading clears unsaved values. Do not enter sensitive data.</p></section>
+</div>
+<script>
+(function(){
+"use strict";
+var by=function(id){return document.getElementById("aim-"+id);};
+var modes=document.querySelectorAll('input[name="aim-memory"]');
+function mode(){var m=document.querySelector('input[name="aim-memory"]:checked');return m?m.value:"cloud";}
+function update(){var remote=mode()!=="device";by("remote").hidden=!remote;by("local").hidden=remote&&!by("fallback").checked;var n=Number(by("count").value),k=Number(by("budget").value);by("estimate").textContent="Text only: "+k+" KiB maximum, "+n+" interactions; average budget "+Math.floor(k*1024/n)+" bytes per interaction. Metadata and TLS extra.";}
+function val(id){return by(id).value;}
+// The preview has no write path; use the display term, not the v1 wire value.
+function preview(){var m=mode(),remote=m!=="device",fallback=remote&&by("fallback").checked;var memory={primary:m==="cloud"?"remote":m};if(remote){memory.endpoint=val("endpoint");memory.namespace=val("namespace");memory.contextKiB=Math.min(8,Math.max(1,Number(val("context-budget"))||4));memory.fallback=fallback;}if(!remote||fallback){memory.maxInteractions=Number(val("count"));memory.textKiB=Number(val("budget"));}var draft={status:"draft-only",engine:{provider:val("provider"),model:val("model"),route:val("route")},profile:{name:val("name"),objectives:val("objectives"),instructions:val("instructions"),language:val("language")},knowledge:{equipment:val("equipment"),context:val("context")},memory:memory,analysis:{enabled:false,policy:"manual-read-only"}};by("draft").textContent=JSON.stringify(draft,null,2);by("draft").hidden=false;}
+modes.forEach(function(r){r.addEventListener("change",update);});["fallback","count","budget"].forEach(function(k){by(k).addEventListener("change",update);});by("preview").addEventListener("click",preview);update();
+})();
+</script>
 
 </div>
 
@@ -882,8 +929,60 @@ private:
     AsyncWebServer _server;
     ConfigStore* _store;
     std::function<void(JsonDocument&)> _fillStatus;
-    bool _rebootPending = false;
-    uint32_t _rebootAt = 0;
+    SemaphoreHandle_t _stateMutex=nullptr;
+    std::atomic<bool> _rebootPending{false};
+    std::atomic<uint32_t> _rebootAt{0};
+    // OTA upload, final and disconnect callbacks execute in AsyncTCP task.
+    // Keep ownership across chunks, until end or confirmed abort.
+    AsyncWebServerRequest* _otaOwner=nullptr;
+    nt_persist::Gate::Lease _otaLease;
+    size_t _otaBytes=0;
+    bool _otaComplete=false,_otaFailed=false;
+
+    void _scheduleReboot(uint32_t delayMs){
+        _rebootAt.store(millis()+delayMs,std::memory_order_relaxed);
+        _rebootPending.store(true,std::memory_order_release);
+    }
+    bool _beginGeneral(AsyncWebServerRequest* req,fanctl_tx::Candidate& tx){
+        const auto r=tx.begin([this](AppConfig& out){
+            if(!_stateMutex||xSemaphoreTake(_stateMutex,pdMS_TO_TICKS(500))!=pdTRUE)return false;
+            out=_store->cfg;
+            xSemaphoreGive(_stateMutex);
+            return true;
+        });
+        if(r==fanctl_tx::BeginResult::Ready)return true;
+        req->send(503,"text/plain","Configuration busy or recovery required");
+        return false;
+    }
+    bool _commitGeneral(AsyncWebServerRequest* req,fanctl_tx::Candidate& tx,fanctl_tx::CommitMode mode){
+        const auto r=tx.commit(mode,[](const AppConfig& c){return fanctl_nvs::save(c,CFG_NAMESPACE);},
+            [this](const AppConfig& c){
+                if(!_stateMutex||xSemaphoreTake(_stateMutex,pdMS_TO_TICKS(500))!=pdTRUE)return false;
+                // Only live fields. Never overwrite active network or auth buffers.
+                AppConfig& a=_store->cfg;
+                a.highTemp=c.highTemp;a.lowTemp=c.lowTemp;a.tempHysteresis=c.tempHysteresis;
+                a.pwmN=c.pwmN;a.pwmP=c.pwmP;a.fanAlarmLogic=c.fanAlarmLogic;
+                memcpy(a.relayMap,c.relayMap,sizeof(a.relayMap));
+                memcpy(a.caCert,c.caCert,sizeof(a.caCert)); // network owner snapshots before TLS connect
+                xSemaphoreGive(_stateMutex);
+                return true;
+            });
+        if(r==fanctl_tx::CommitResult::Applied||r==fanctl_tx::CommitResult::DeferredReboot)return true;
+        const bool recovery=nt_persist::sharedGate().owner()==nt_persist::Kind::RecoveryRequired;
+        req->send(500,"text/plain",recovery?"Save uncertain; active settings retained; physical recovery required":"Save failed");
+        return false;
+    }
+    void _abortOta(){
+        if(!_otaOwner||_otaComplete)return;
+        _otaFailed=true;
+        if(Update.isRunning())Update.abort();
+        // Never release while flash operation is still active.
+        if(!Update.isRunning()&&nt_persist::sharedGate().current(_otaLease))
+            nt_persist::sharedGate().finish(_otaLease);
+    }
+    void _forgetOta(){
+        _otaOwner=nullptr;_otaLease={};_otaBytes=0;_otaComplete=false;_otaFailed=false;
+    }
 
     /*CSRF guard: browsers attach cached Basic-auth credentials to cross-site
     requests too, so a hostile web page could POST to the portal (even /update).
@@ -904,6 +1003,99 @@ private:
         if (req->authenticate("admin", _store->cfg.webPass)) return true;
         req->requestAuthentication();
         return false;
+    }
+
+
+    /* Stage 2.4b experimental API. Basic auth + explicit custom header,
+       strict Origin when present; no CORS, no secrets, no caching. */
+    static void _aiReply(AsyncWebServerRequest* req,unsigned code,const String& body){
+        auto* res=req->beginResponse(code,"application/json",body);
+        res->addHeader("Cache-Control","no-store");
+        res->addHeader("X-Content-Type-Options","nosniff");
+        req->send(res);
+    }
+    static void _aiError(AsyncWebServerRequest* req,unsigned code){
+        const char* reason=code==400?"invalid_request":code==403?"forbidden":
+            code==404?"unknown_ticket":code==413?"too_large":code==415?"unsupported_media_type":
+            code==409?"conflict":code==507?"no_space":"unavailable";
+        String body="{\"error\":\"";body+=reason;body+="\"}";
+        _aiReply(req,code,body);
+    }
+    unsigned _aiGuard(AsyncWebServerRequest* req) const{
+        const bool auth=req->authenticate("admin",_store->cfg.webPass);
+        if(!auth)return ai_cfg::accessPolicy(false,false,false,false);
+        const bool origin=req->hasHeader("Origin");
+        const bool same=origin&&req->hasHeader("Host")&&
+            req->getHeader("Origin")->value()==String("http://")+req->getHeader("Host")->value();
+        const bool custom=req->hasHeader("X-NT-AI")&&req->getHeader("X-NT-AI")->value()=="1";
+        return ai_cfg::accessPolicy(auth,origin,same,custom);
+    }
+    bool _aiAuthorized(AsyncWebServerRequest* req){
+        const unsigned code=_aiGuard(req);
+        if(code==401){
+            auto* res=req->beginResponse(401,"application/json","{\"error\":\"unauthorized\"}");
+            res->addHeader("WWW-Authenticate","Basic realm=\"FAN Controller\"");
+            res->addHeader("Cache-Control","no-store");req->send(res);return false;
+        }
+        if(code!=200){_aiError(req,code);return false;}
+        return true;
+    }
+    static bool _aiDecimal(const String& s,uint32_t& out){
+        return ai_cfg::parseRevision(s.c_str(),s.length(),out);
+    }
+    static bool _aiEpoch(AsyncWebServerRequest* req){
+        uint32_t v=0;
+        return req->hasHeader("X-AI-Epoch")&&_aiDecimal(req->getHeader("X-AI-Epoch")->value(),v)&&v==ai_cfg::apiEpoch();
+    }
+    unsigned _aiWriteGuard(AsyncWebServerRequest* req) const{
+        // Default build exits before reading any candidate metadata.
+        if(!ai_cfg::apiWritesEnabled())return 503;
+        uint32_t rev=0;
+        const bool valid=req->hasHeader("X-AI-Revision")&&_aiDecimal(req->getHeader("X-AI-Revision")->value(),rev);
+        return ai_cfg::writePolicy(true,req->contentLength(),
+            req->contentType()=="application/json",_aiEpoch(req),valid);
+    }
+    static void _aiTicket(AsyncWebServerRequest* req,uint32_t ticket){
+        char out[100];snprintf(out,sizeof(out),"{\"ticket\":%lu,\"epoch\":%lu,\"status\":\"queued\"}",
+            (unsigned long)ticket,(unsigned long)ai_cfg::apiEpoch());
+        _aiReply(req,202,out);
+    }
+    void _installAiRoutes(){
+        _server.on("/api/ai/config",HTTP_GET,[this](AsyncWebServerRequest* req){
+            if(!_aiAuthorized(req))return;
+            uint32_t id=0;const unsigned code=ai_cfg::apiRead(id);
+            if(code==202)_aiTicket(req,id);else _aiError(req,code);
+        }).setFilter([](AsyncWebServerRequest* req){return req->url()=="/api/ai/config";});
+        _server.on("/api/ai/config/result",HTTP_GET,[this](AsyncWebServerRequest* req){
+            if(!_aiAuthorized(req))return;
+            if(!_aiEpoch(req)){_aiError(req,409);return;}
+            uint32_t id=0;if(!req->hasParam("id")||!_aiDecimal(req->getParam("id")->value(),id)||!id){_aiError(req,400);return;}
+            String body;const unsigned code=ai_cfg::apiResult(id,body);
+            if(code==202){_aiReply(req,202,"{\"status\":\"pending\"}");return;}
+            if(!body.length()){_aiError(req,code);return;}
+            _aiReply(req,code,body);
+        }).setFilter([](AsyncWebServerRequest* req){return req->url()=="/api/ai/config/result";});
+        _server.on("/api/ai/config",HTTP_POST,[this](AsyncWebServerRequest* req){
+            const auto owner=reinterpret_cast<uintptr_t>(req);
+            if(!_aiAuthorized(req)){ai_cfg::apiAbort(owner);return;}
+            const unsigned guard=_aiWriteGuard(req);
+            if(guard!=200){ai_cfg::apiAbort(owner);_aiError(req,guard);return;}
+            uint32_t id=0;
+            if(!ai_cfg::apiSubmit(owner,id)){ai_cfg::apiAbort(owner);_aiError(req,503);return;}
+            _aiTicket(req,id);
+        },nullptr,[this](AsyncWebServerRequest* req,uint8_t* data,size_t len,size_t index,size_t total){
+            // Never allocate or accept body before authentication and metadata checks.
+            if(_aiGuard(req)!=200||_aiWriteGuard(req)!=200)return;
+            const auto owner=reinterpret_cast<uintptr_t>(req);
+            if(total!=req->contentLength())return;
+            if(index==0){
+                uint32_t rev=0,id=0;
+                if(!_aiDecimal(req->getHeader("X-AI-Revision")->value(),rev)||
+                   ai_cfg::apiStartWrite(owner,total,rev,id)!=202)return;
+                req->onDisconnect([owner,id](){ai_cfg::apiDisconnect(owner,id);});
+            }
+            if(!ai_cfg::apiAppend(owner,data,len,index,total))ai_cfg::apiAbort(owner);
+        }).setFilter([](AsyncWebServerRequest* req){return req->url()=="/api/ai/config";});
     }
 
     /*Temperature thresholds must be finite and physically sensible: "inf"
@@ -1066,9 +1258,10 @@ private:
 public:
     WebPortal(): _server(80) {}
 
-    void begin(ConfigStore& store, std::function<void(JsonDocument&)> fillStatus,
-               const char* mdnsName){
+    void begin(ConfigStore& store, SemaphoreHandle_t stateMutex,
+               std::function<void(JsonDocument&)> fillStatus, const char* mdnsName){
         _store = &store;
+        _stateMutex=stateMutex;
         _fillStatus = fillStatus;
 
         /*Auth required: the portal page embeds the current SSID, MQTT
@@ -1095,10 +1288,14 @@ public:
             req->send(200, "application/json", out);
         });
 
+        _installAiRoutes();
+
         _server.on("/api/config", HTTP_POST, [this](AsyncWebServerRequest* req){
             if (!_auth(req)) return;
+            fanctl_tx::Candidate tx(nt_persist::sharedGate());
+            if(!_beginGeneral(req,tx))return;
+            AppConfig& c=*tx.edit();
             /*Portal/AP passwords are handled by /api/security only.*/
-            AppConfig& c = _store->cfg;
             _copyParam(req, "wifiSsid",   c.wifiSsid,   sizeof(c.wifiSsid),   false);
             _copyParam(req, "wifiPass",   c.wifiPass,   sizeof(c.wifiPass),   true);
             _copyParam(req, "mqttServer", c.mqttServer, sizeof(c.mqttServer), false);
@@ -1133,10 +1330,7 @@ public:
                 (float)((int)(((c.highTemp - c.lowTemp) * 2.0f) + 0.0001f)) / 10.0f;
             if (!(c.tempHysteresis >= 0.0f)) c.tempHysteresis = 0.0f;
             if (c.tempHysteresis > maxHysteresis) c.tempHysteresis = maxHysteresis;
-            if (!_store->save()){
-                req->send(500, "text/plain", "Save failed");
-                return;
-            }
+            if(!_commitGeneral(req,tx,fanctl_tx::CommitMode::Reboot))return;
             /*Reply with a page that counts down and returns to the portal once
             the device is back (a plain-text reply left the browser stranded on
             /api/config). Works for changes that keep the same IP; a WiFi change
@@ -1151,7 +1345,7 @@ public:
                 "var n=10,e=document.getElementById('m');var t=setInterval(function(){"
                 "n--;e.textContent='Rebooting... back in '+n+'s';"
                 "if(n<=0){clearInterval(t);location.href='/';}},1000);</script></body></html>");
-            _rebootPending = true; _rebootAt = millis() + 2000;
+            _scheduleReboot(2000);
         });
 
         /*Security card (Device tab): portal password + rescue-AP SSID/password.
@@ -1159,7 +1353,9 @@ public:
         from the portal password. Changing them is optional. Applied on reboot.*/
         _server.on("/api/security", HTTP_POST, [this](AsyncWebServerRequest* req){
             if (!_auth(req)) return;
-            AppConfig& c = _store->cfg;
+            fanctl_tx::Candidate tx(nt_persist::sharedGate());
+            if(!_beginGeneral(req,tx))return;
+            AppConfig& c=*tx.edit();
             auto arg = [req](const char* k){ return req->hasParam(k, true) ? req->getParam(k, true)->value() : String(); };
             String wp = arg("webPass"), ap = arg("apPass"), ss = arg("apSsid");
             ss.trim();
@@ -1181,16 +1377,18 @@ public:
                 if (ss == ConfigStore::factoryApSsid()) c.apSsid[0] = '\0';
                 else strlcpy(c.apSsid, ss.c_str(), sizeof(c.apSsid));
             }
-            if (!_store->save()){ req->send(500, "text/plain", "Save failed"); return; }
+            if(!_commitGeneral(req,tx,fanctl_tx::CommitMode::Reboot))return;
             req->send(200, "application/json", "{\"ok\":true}");
-            _rebootPending = true; _rebootAt = millis() + 2000;
+            _scheduleReboot(2000);
         });
 
         /*Live temperature thresholds: the control loop reads cfg.highTemp/lowTemp
         each cycle, so these apply immediately — no reboot (unlike /api/config).*/
         _server.on("/api/thresholds", HTTP_POST, [this](AsyncWebServerRequest* req){
             if (!_auth(req)) return;
-            AppConfig& c = _store->cfg;
+            fanctl_tx::Candidate tx(nt_persist::sharedGate());
+            if(!_beginGeneral(req,tx))return;
+            AppConfig& c=*tx.edit();
             float hi = c.highTemp, lo = c.lowTemp;
             if (req->hasParam("highTemp", true))
                 hi = req->getParam("highTemp", true)->value().toFloat();
@@ -1205,25 +1403,25 @@ public:
                 (float)((int)(((hi - lo) * 2.0f) + 0.0001f)) / 10.0f;
             if (!(c.tempHysteresis >= 0.0f)) c.tempHysteresis = 0.0f;
             if (c.tempHysteresis > maxHysteresis) c.tempHysteresis = maxHysteresis;
-            if (!_store->save()){
-                req->send(500, "text/plain", "Save failed");
-                return;
-            }
+            const float appliedHyst=c.tempHysteresis;
+            if(!_commitGeneral(req,tx,fanctl_tx::CommitMode::Live))return;
             req->send(200, "application/json",
                       "{\"ok\":true,\"lowT\":" + String(lo, 1) +
                       ",\"highT\":" + String(hi, 1) +
-                      ",\"n\":" + String(c.tempHysteresis, 1) + "}");
+                      ",\"n\":" + String(appliedHyst, 1) + "}");
         });
 
         /*High-temperature alarm hysteresis: n is the reset band in deg C.
         It is constrained to 20% of HIGH_T - LOW_T and applied live.*/
         _server.on("/api/hysteresis", HTTP_POST, [this](AsyncWebServerRequest* req){
             if (!_auth(req)) return;
+            fanctl_tx::Candidate tx(nt_persist::sharedGate());
+            if(!_beginGeneral(req,tx))return;
+            AppConfig& c=*tx.edit();
             if (!req->hasParam("n", true)){
                 req->send(400, "text/plain", "Missing n");
                 return;
             }
-            AppConfig& c = _store->cfg;
             float n = req->getParam("n", true)->value().toFloat();
             float maxN =
                 (float)((int)(((c.highTemp - c.lowTemp) * 2.0f) + 0.0001f)) / 10.0f;
@@ -1232,13 +1430,11 @@ public:
                 return;
             }
             c.tempHysteresis = n;
-            if (!_store->save()){
-                req->send(500, "text/plain", "Save failed");
-                return;
-            }
+            const float resetT=c.highTemp-n;
+            if(!_commitGeneral(req,tx,fanctl_tx::CommitMode::Live))return;
             req->send(200, "application/json",
                       "{\"ok\":true,\"n\":" + String(n, 1) +
-                      ",\"resetT\":" + String(c.highTemp - n, 1) + "}");
+                      ",\"resetT\":" + String(resetT, 1) + "}");
         });
 
         /*PWM curve (Fan PWM Curve popup): n=floor(0..1), p=exponent(1..10),
@@ -1248,11 +1444,13 @@ public:
         (re)connect -- typically the Save-and-Restart of a broker change.*/
         _server.on("/api/cacert", HTTP_POST, [this](AsyncWebServerRequest* req){
             if (!_auth(req)) return;
-            AppConfig& c = _store->cfg;
+            fanctl_tx::Candidate tx(nt_persist::sharedGate());
+            if(!_beginGeneral(req,tx))return;
+            AppConfig& c=*tx.edit();
             if (req->hasParam("action", true) &&
                 req->getParam("action", true)->value() == "reset"){
                 c.caCert[0] = '\0';
-                if (!_store->save()){ req->send(500, "text/plain", "Save failed"); return; }
+                if(!_commitGeneral(req,tx,fanctl_tx::CommitMode::Live))return;
                 req->send(200, "application/json", "{\"ok\":true,\"custom\":false}");
                 return;
             }
@@ -1270,13 +1468,15 @@ public:
             }
             pem += "\n";   /*mbedTLS wants the PEM newline-terminated*/
             strlcpy(c.caCert, pem.c_str(), sizeof(c.caCert));
-            if (!_store->save()){ req->send(500, "text/plain", "Save failed"); return; }
+            if(!_commitGeneral(req,tx,fanctl_tx::CommitMode::Live))return;
             req->send(200, "application/json", "{\"ok\":true,\"custom\":true}");
         });
 
         _server.on("/api/pwmcurve", HTTP_POST, [this](AsyncWebServerRequest* req){
             if (!_auth(req)) return;
-            AppConfig& c = _store->cfg;
+            fanctl_tx::Candidate tx(nt_persist::sharedGate());
+            if(!_beginGeneral(req,tx))return;
+            AppConfig& c=*tx.edit();
             float n = c.pwmN, p = c.pwmP;
             if (req->hasParam("pwmN", true)) n = req->getParam("pwmN", true)->value().toFloat();
             if (req->hasParam("pwmP", true)) p = req->getParam("pwmP", true)->value().toFloat();
@@ -1285,10 +1485,7 @@ public:
                 return;
             }
             c.pwmN = n; c.pwmP = p;
-            if (!_store->save()){
-                req->send(500, "text/plain", "Save failed");
-                return;
-            }
+            if(!_commitGeneral(req,tx,fanctl_tx::CommitMode::Live))return;
             req->send(200, "application/json",
                       "{\"ok\":true,\"pwmN\":" + String(n, 3) +
                       ",\"pwmP\":" + String(p, 3) + "}");
@@ -1298,6 +1495,9 @@ public:
         Applied live (the control side reads cfg each cycle) -- no reboot.*/
         _server.on("/api/fanlogic", HTTP_POST, [this](AsyncWebServerRequest* req){
             if (!_auth(req)) return;
+            fanctl_tx::Candidate tx(nt_persist::sharedGate());
+            if(!_beginGeneral(req,tx))return;
+            AppConfig& c=*tx.edit();
             if (!req->hasParam("logic", true)){
                 req->send(400, "text/plain", "missing 'logic'");
                 return;
@@ -1307,11 +1507,8 @@ public:
                 req->send(400, "text/plain", "invalid logic (0-3)");
                 return;
             }
-            _store->cfg.fanAlarmLogic = (uint8_t)v;
-            if (!_store->save()){
-                req->send(500, "text/plain", "Save failed");
-                return;
-            }
+            c.fanAlarmLogic = (uint8_t)v;
+            if(!_commitGeneral(req,tx,fanctl_tx::CommitMode::Live))return;
             req->send(200, "application/json", "{\"ok\":true,\"logic\":" + String(v) + "}");
         });
 
@@ -1319,6 +1516,9 @@ public:
         2=door 3=fan). Applied live by the control router -- no reboot.*/
         _server.on("/api/relays", HTTP_POST, [this](AsyncWebServerRequest* req){
             if (!_auth(req)) return;
+            fanctl_tx::Candidate tx(nt_persist::sharedGate());
+            if(!_beginGeneral(req,tx))return;
+            AppConfig& c=*tx.edit();
             uint8_t nm[4];
             for (int i = 0; i < 4; i++){
                 String k = "r" + String(i);
@@ -1333,41 +1533,59 @@ public:
                         req->send(400, "text/plain", "mutual exclusion: one alarm on two relays");
                         return;
                     }
-            for (int i = 0; i < 4; i++) _store->cfg.relayMap[i] = nm[i];
-            if (!_store->save()){ req->send(500, "text/plain", "Save failed"); return; }
+            for (int i = 0; i < 4; i++) c.relayMap[i] = nm[i];
+            if(!_commitGeneral(req,tx,fanctl_tx::CommitMode::Live))return;
             req->send(200, "application/json", "{\"ok\":true}");
         });
 
-        /*OTA: upload handler streams the .bin into the OTA partition.*/
+        /*OTA: one authenticated request owns Update from begin through end/abort.
+          AsyncTCP serializes these callbacks. No control mutex is held. */
         _server.on("/update", HTTP_POST,
             [this](AsyncWebServerRequest* req){
                 if (!_auth(req)) return;
-                bool ok = !Update.hasError();
-                req->send(ok ? 200 : 500, "text/plain",
-                          ok ? "OTA OK. Rebooting..." : "OTA FAILED");
-                if (ok) { _rebootPending = true; _rebootAt = millis() + 1500; }
+                if(_otaOwner!=req){req->send(503,"text/plain","OTA busy or no accepted upload");return;}
+                const bool ok=_otaComplete&&!_otaFailed;
+                if(!ok)_abortOta();
+                if(!Update.isRunning())_forgetOta();
+                req->send(ok?200:500,"text/plain",ok?"OTA OK. Rebooting...":"OTA FAILED");
             },
-            [this](AsyncWebServerRequest* req, String filename, size_t index,
+            [this](AsyncWebServerRequest* req, String, size_t index,
                    uint8_t* data, size_t len, bool final){
-                /*Chunks are flashed before the final handler runs: check
-                origin + auth here too, or a cross-site upload would still
-                write the image.*/
                 if (!_sameOrigin(req) || !req->authenticate("admin", _store->cfg.webPass)) return;
-                if (index == 0){
-                    Serial.printf("\nOTA start: %s", filename.c_str());
-                    Update.begin(UPDATE_SIZE_UNKNOWN);
+                if(index==0){
+                    if(_otaOwner){if(_otaOwner==req&&!_otaComplete)_abortOta();return;}
+                    auto lease=nt_persist::sharedGate().tryAcquire(nt_persist::Kind::Ota);
+                    if(!lease)return;
+                    _otaOwner=req;_otaLease=lease;_otaBytes=0;_otaComplete=false;_otaFailed=false;
+                    req->onDisconnect([this,req,lease](){
+                        if(_otaOwner!=req)return;
+                        if(nt_persist::sharedGate().current(lease))_abortOta();
+                        if(!Update.isRunning())_forgetOta();
+                    });
+                    if(!Update.begin(UPDATE_SIZE_UNKNOWN)){_abortOta();return;}
                 }
-                if (len) Update.write(data, len);
-                if (final){
-                    if (Update.end(true)) Serial.printf("\nOTA done: %u bytes", index + len);
-                    else Update.printError(Serial);
+                if(_otaOwner!=req||_otaFailed||_otaComplete||
+                   !nt_persist::sharedGate().current(_otaLease))return;
+                if(index!=_otaBytes||len>SIZE_MAX-_otaBytes||(len&&(!data||Update.write(data,len)!=len))){
+                    _abortOta();return;
+                }
+                _otaBytes+=len;
+                if(final){
+                    if(!_otaBytes||!Update.end(true)){_abortOta();return;}
+                    _otaComplete=nt_persist::sharedGate().finish(_otaLease,nt_persist::Finish::RebootPending);
+                    if(_otaComplete)_scheduleReboot(1500); // also if final response disconnects
+                    else _otaFailed=true;
                 }
             });
 
         _server.on("/reboot", HTTP_POST, [this](AsyncWebServerRequest* req){
             if (!_auth(req)) return;
+            auto lease=nt_persist::sharedGate().tryAcquire(nt_persist::Kind::Reboot);
+            if(!lease||!nt_persist::sharedGate().finish(lease,nt_persist::Finish::RebootPending)){
+                req->send(503,"text/plain","Configuration or OTA busy; recovery required");return;
+            }
             req->send(200, "text/plain", "Rebooting...");
-            _rebootPending = true; _rebootAt = millis() + 1000;
+            _scheduleReboot(1000);
         });
 
         _server.begin();
@@ -1377,7 +1595,9 @@ public:
 
     /*Call from loop(): deferred reboot so HTTP responses flush first.*/
     void handle(){
-        if (_rebootPending && (int32_t)(millis() - _rebootAt) >= 0){
+        if (_rebootPending.load(std::memory_order_acquire) &&
+            nt_persist::sharedGate().owner()==nt_persist::Kind::RebootPending &&
+            (int32_t)(millis() - _rebootAt.load(std::memory_order_relaxed)) >= 0){
             Serial.println("\nRebooting (web portal request)...");
             ESP.restart();
         }

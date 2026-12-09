@@ -1,0 +1,148 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NT-IoT · AI y MQTT</title><style>:root{color-scheme:dark;--bg:#0b111f;--panel:#141d30;--line:#35465d;--text:#e6edf7;--mut:#abb9ca;--cyan:#38bdf8;--green:#34d399;--purple:#a78bfa}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,sans-serif}main{max-width:1100px;margin:auto;padding:clamp(12px,3vw,32px);min-width:0}h1{font-size:clamp(1.55rem,4vw,2.4rem);line-height:1.15;margin:.2em 0 .6em}h2{font-size:1.2rem;margin:0 0 1rem}h3{font-size:1rem;margin:0}.muted,p,small{color:var(--mut)}p{margin:.5em 0}section{border:1px solid var(--line);border-radius:18px;padding:clamp(12px,2.5vw,22px);margin:16px 0;min-width:0}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch}.node{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0;overflow-wrap:anywhere}.node .heading{display:flex;align-items:center;gap:10px;min-width:0}.heading strong{min-width:0;overflow-wrap:anywhere}.ico{flex:0 0 24px;width:24px;height:24px;color:var(--cyan);fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}.green{color:var(--green)}.purple{color:var(--purple)}.link{text-align:center;color:var(--mut);font-size:.88rem;padding:8px 0}.link:before{content:'↓ ';color:var(--cyan);font-size:1.15rem}.topic{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;padding:10px 0;border-bottom:1px solid var(--line);align-items:center}.topic:last-child{border-bottom:0}code{font-size:.9rem;overflow-wrap:anywhere;white-space:normal;color:#7dd3fc}button,select{background:#19364e;color:var(--text);border:1px solid #477493;border-radius:9px;padding:10px 14px;min-height:44px;font:inherit;max-width:100%}button:disabled{opacity:.5}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}.actions{display:flex;gap:10px;flex-wrap:wrap}.actions button{flex:1 1 100px}progress,input[type=range]{width:100%;accent-color:var(--cyan)}progress.over{accent-color:#ef4444}ol{padding-left:23px}li{padding:3px 0;overflow-wrap:anywhere}li.current{color:var(--cyan);font-weight:700}li.done{color:var(--green)}a{color:#7dd3fc}label{display:block}select{width:100%}.bubble{padding:12px;border-radius:12px;background:#19364e;overflow-wrap:anywhere}.reply{background:var(--panel)}.note{font-size:.85rem}.kicker{font-size:.85rem;text-transform:uppercase;letter-spacing:.06em;color:var(--cyan)}@media(max-width:600px){.grid,.topic{grid-template-columns:minmax(0,1fr)}.topic{gap:2px}.node{padding:12px}.link{padding:10px 0}}</style></head><body><main><div class="kicker">NT FAN Controller · Stage 2</div><h1>Arquitectura IA y memoria MQTT</h1><p>Referencia de diseño aprobada en conversación. Prototipos conceptuales; no se conectan a equipos ni servicios.</p><section><h2>1. Arquitectura general</h2><div class="node"><div class="heading"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3m6-3v3M9 20v3m6-3v3M1 9h3m-3 6h3m16-6h3m-3 6h3"/></svg><strong>ESP32 · NT-IoT Board</strong></div><p>Fuente de estado común. Control crítico independiente.</p></div><div class="grid"><div class="node"><div class="heading"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg><strong>Monitoreo y control</strong></div><p>Sensores, PWM, alarmas.</p></div><div class="node"><div class="heading"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a4 4 0 0 0-7 3 4 4 0 0 0-1 7 4 4 0 0 0 4 7l4 1V3Zm0 0a4 4 0 0 1 7 3 4 4 0 0 1 1 7 4 4 0 0 1-4 7l-4 1M7 8h5m0 7h5"/></svg><strong>Agente IA</strong></div><p>Interpretación consultiva, sin autoridad sobre salidas.</p></div></div><div class="link">Canales independientes</div><div class="grid"><div><div class="node"><div class="heading"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="6" rx="1"/><rect x="2" y="16" width="7" height="6" rx="1"/><rect x="15" y="16" width="7" height="6" rx="1"/><path d="M12 8v4H5.5v4m6.5-4h6.5v4"/></svg><strong>MQTT/TLS</strong></div><p>Broker existente · telemetría y tópicos IA</p></div><div class="link">Guardar / recuperar</div><div class="node"><div class="heading"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 4 18 4 18 0V5M3 12c0 4 18 4 18 0"/></svg><strong>Memory Service</strong></div><p>Supabase o servidor LAN</p></div></div><div><div class="node"><div class="heading"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a4 4 0 0 0-7 3 4 4 0 0 0-1 7 4 4 0 0 0 4 7l4 1V3Zm0 0a4 4 0 0 1 7 3 4 4 0 0 1 1 7 4 4 0 0 1-4 7l-4 1M7 8h5m0 7h5"/></svg><strong>HTTPS/TLS directo</strong></div><p>Proveedor IA · inferencia</p></div><div class="link">Respuesta acotada</div><div class="node"><div class="heading"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3m6-3v3M9 20v3m6-3v3M1 9h3m-3 6h3m16-6h3m-3 6h3"/></svg><strong>ESP32</strong></div><p>Análisis e historial local</p></div></div></div></section><section><h2>2. Fuente de información</h2><div class="grid"><div class="node"><div class="heading"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg><strong>Sensores y actuadores</strong></div><p>Temperatura, RPM, PWM, alarmas, entradas.</p></div><div class="node"><div class="heading"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6zM15 2v6h5M11 11l-3 3 3 3m4-6 3 3-3 3"/></svg><strong>controller.toJson()</strong></div><p>Snapshot coherente, sin red bajo mutex.</p></div></div><div class="link">Proyección de campos permitidos</div><div class="grid"><div class="node"><div class="heading"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="6" rx="1"/><rect x="2" y="16" width="7" height="6" rx="1"/><rect x="15" y="16" width="7" height="6" rx="1"/><path d="M12 8v4H5.5v4m6.5-4h6.5v4"/></svg><strong>Telemetría</strong></div><p>Contrato MQTT existente intacto.</p></div><div class="node"><div class="heading"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a4 4 0 0 0-7 3 4 4 0 0 0-1 7 4 4 0 0 0 4 7l4 1V3Zm0 0a4 4 0 0 1 7 3 4 4 0 0 1 1 7 4 4 0 0 1-4 7l-4 1M7 8h5m0 7h5"/></svg><strong>Contexto del agente</strong></div><p>Estado vivo + perfil + conocimiento + historial acotado.</p></div></div></section><section><h2>3. Tópicos MQTT</h2><p><code>operator/city/site-MAC/subsystem/</code></p><div id="topics"></div></section><section><h2>4. Alternativas de memoria externa</h2><div class="grid"><div><h3>Opción 1 · prueba rápida</h3><div class="node"><div class="heading"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="6" rx="1"/><rect x="2" y="16" width="7" height="6" rx="1"/><rect x="15" y="16" width="7" height="6" rx="1"/><path d="M12 8v4H5.5v4m6.5-4h6.5v4"/></svg><strong>EMQX</strong></div><p>Rule Engine + PostgreSQL Connector</p></div><div class="link">Ingestión</div><div class="node"><div class="heading"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 4 18 4 18 0V5M3 12c0 4 18 4 18 0"/></svg><strong>Supabase</strong></div><p>Depende de edición, red y permisos.</p></div></div><div><h3>Opción 2 · preferida</h3><div class="node"><div class="heading"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="6" rx="1"/><rect x="2" y="16" width="7" height="6" rx="1"/><rect x="15" y="16" width="7" height="6" rx="1"/><path d="M12 8v4H5.5v4m6.5-4h6.5v4"/></svg><strong>Broker MQTT</strong></div><p>Misma conexión del dispositivo</p></div><div class="link">Suscribir / publicar</div><div class="node"><div class="heading"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6h.01M7 17h.01"/></svg><strong>Memory Service</strong></div><p>n8n, Node-RED, Python o Node.js</p></div><div class="link">Commit y consulta</div><div class="node"><div class="heading"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 4 18 4 18 0V5M3 12c0 4 18 4 18 0"/></svg><strong>Supabase / LAN</strong></div><p>ACK después de guardar; recuperación acotada.</p></div></div></div><p class="note">LAN sin Internet requiere broker y servicio accesibles localmente. No copiar a ambas bases automáticamente.</p></section><section><h2>5. Comunicación bidireccional</h2><div class="node" aria-live="polite"><small id="flow-index"></small><progress id="progress" max="9" value="1"></progress><h3 id="actor"></h3><code id="flow-topic"></code><p id="flow-desc"></p></div><ol id="flow-list"></ol><div class="actions"><button id="prev">Anterior</button><button id="next">Siguiente</button></div></section><section><h2>6. Chat futuro</h2><label for="question">Ejemplo de consulta</label><select id="question"><option value="0">Temperatura</option><option value="1">PWM</option><option value="2">Historial</option></select><p class="bubble" id="q"></p><p class="bubble reply" id="answer"></p><small>Respuestas de ejemplo, no inferencia real.</small></section><section><h2>7. Organización lógica de base de datos</h2><div id="tables"></div><p class="note">Referencia, no esquema SQL desplegado.</p></section><section><h2>8. Capacidad MQTT</h2><p>Buffer actual 2048 B · telemetría aproximada 1800 B · cabecera/tópico ilustrativos 70 B.</p><label for="extra">Mensaje IA: <strong id="extra-value"></strong></label><input id="extra" type="range" min="0" max="4096" step="128" value="512"><p>Combinado: <strong id="total"></strong></p><progress id="combined" max="2048" value="2048"></progress><p id="combined-status"></p><p>Por separado: <strong id="fit"></strong></p><p class="note">QoS 0 no confirma almacenamiento. ACK de aplicación, IDs únicos, límites, deduplicación y reintentos acotados.</p></section><section><h2>9. A/B inferencia</h2><div class="grid"><div class="node"><div class="heading"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3m6-3v3M9 20v3m6-3v3M1 9h3m-3 6h3m16-6h3m-3 6h3"/></svg><strong>A — directa, primero</strong></div><p>ESP32 → HTTPS proveedor. Memoria MQTT independiente.</p></div><div class="node"><div class="heading"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6h.01M7 17h.01"/></svg><strong>B — gateway, futuro</strong></div><p>ESP32 → servicio de inferencia. Contrato modular común.</p></div></div><p class="note">Probar heap dinámico y control antes de inferencia. No introducir claves reales en HTTP.</p></section></main><script>/* Offline conceptual UI, no network or real credentials. */
+const DATA={
+  "flow": [
+    [
+      "ESP32",
+      "ai/memory/query",
+      "Solicita incidentes anteriores del ventilador."
+    ],
+    [
+      "MQTT Broker",
+      "Routing",
+      "Entrega la solicitud al servicio de memoria."
+    ],
+    [
+      "Memory Service",
+      "Database query",
+      "Consulta los incidentes del dispositivo."
+    ],
+    [
+      "Supabase / LAN",
+      "Query result",
+      "Devuelve tres registros relevantes."
+    ],
+    [
+      "MQTT Broker",
+      "ai/memory/result",
+      "Entrega el historial al ESP32."
+    ],
+    [
+      "AI Engine",
+      "Direct HTTPS",
+      "Envía contexto histórico y telemetría al modelo."
+    ],
+    [
+      "AI Agent",
+      "Analysis",
+      "Genera una respuesta contextualizada."
+    ],
+    [
+      "MQTT Broker",
+      "ai/memory/write",
+      "Envía la interacción a almacenamiento."
+    ],
+    [
+      "Memory Service",
+      "ai/memory/ack",
+      "Confirma el guardado durable."
+    ]
+  ],
+  "chat": [
+    [
+      "¿Cuál es el estado actual de la temperatura?",
+      "La lectura ilustrativa es 25,25 °C. Consultaría los umbrales configurados."
+    ],
+    [
+      "¿Por qué aumentó el PWM?",
+      "La temperatura era estable. Compararía umbrales y curva antes de atribuir la causa."
+    ],
+    [
+      "¿Qué problemas ha tenido este equipo?",
+      "Consultaría la memoria histórica para recuperar incidencias relevantes."
+    ]
+  ],
+  "tables": [
+    [
+      "devices",
+      "Identidad y características"
+    ],
+    [
+      "telemetry",
+      "Mediciones y estados"
+    ],
+    [
+      "config_snapshots",
+      "Configuración no sensible"
+    ],
+    [
+      "ai_conversations",
+      "Sesiones de conversación"
+    ],
+    [
+      "ai_messages",
+      "Preguntas y respuestas"
+    ],
+    [
+      "ai_alerts",
+      "Alertas y observaciones"
+    ],
+    [
+      "ai_memory",
+      "Contexto, resúmenes y conocimientos"
+    ],
+    [
+      "diagnostic_events",
+      "Incidencias y diagnósticos"
+    ]
+  ],
+  "topics": [
+    [
+      "telemetry",
+      "Existente · publicación"
+    ],
+    [
+      "control",
+      "Existente · suscripción, solo registro"
+    ],
+    [
+      "ai/memory/write",
+      "Guardar"
+    ],
+    [
+      "ai/memory/ack",
+      "Confirmar commit de BD"
+    ],
+    [
+      "ai/memory/query",
+      "Consultar historial"
+    ],
+    [
+      "ai/memory/result",
+      "Historial recuperado"
+    ],
+    [
+      "ai/alerts",
+      "Alertas consultivas"
+    ],
+    [
+      "ai/chat/request",
+      "Chat futuro · solicitud"
+    ],
+    [
+      "ai/chat/response",
+      "Chat futuro · respuesta"
+    ]
+  ]
+};
+(function(){
+const $=id=>document.getElementById(id);
+function make(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e;}
+for(const [name,desc] of DATA.topics){const r=make('div','','topic');r.append(make('code',name),make('span',desc,'muted'));$('topics').append(r);}
+for(const [name,desc] of DATA.tables){const r=make('div','','topic');r.append(make('code',name),make('span',desc,'muted'));$('tables').append(r);}
+let step=0;
+function flow(){const [actor,topic,desc]=DATA.flow[step];$('actor').textContent=actor;$('flow-topic').textContent=topic;$('flow-desc').textContent=desc;$('flow-index').textContent=(step+1)+' / '+DATA.flow.length;$('progress').value=step+1;$('prev').disabled=step===0;$('next').textContent=step===DATA.flow.length-1?'Reiniciar':'Siguiente';$('flow-list').replaceChildren(...DATA.flow.map((e,i)=>make('li',e[0]+' · '+e[1],i===step?'current':i<step?'done':'')));}
+$('prev').onclick=()=>{if(step>0)step--;flow()};$('next').onclick=()=>{step=(step+1)%DATA.flow.length;flow()};flow();
+function chat(){const [q,a]=DATA.chat[Number($('question').value)];$('q').textContent=q;$('answer').textContent=a;}$('question').onchange=chat;chat();
+function calc(){const extra=Number($('extra').value),total=1800+extra+70;$('extra-value').textContent=extra+' B';$('total').textContent=total+' B';$('combined').value=Math.min(total,2048);$('combined').classList.toggle('over',total>2048);$('fit').textContent=extra+70<=2048?'Cabe por separado':'Requiere reducir o dividir';$('combined-status').textContent=total>2048?'No cabe en un paquete':'Cabe en un paquete';}$('extra').oninput=calc;calc();
+})();
+</script></body></html>

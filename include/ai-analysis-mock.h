@@ -45,6 +45,7 @@ public:
     }
 
     Finding finding() const { return finding_; }
+    bool pending() const { return pending_; }
 
 private:
     static bool usable(const Snapshot& s, std::uint32_t nowMs) {

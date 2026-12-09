@@ -74,6 +74,10 @@ jobs:
         run: |
           g++ -std=c++11 -Wall -Wextra -Werror -Iinclude tests/ai_control_observation_test.cpp -o /tmp/ai_control_observation_test
           /tmp/ai_control_observation_test
+      - name: Test offline manual AI session
+        run: |
+          g++ -std=c++11 -Wall -Wextra -Werror -Iinclude tests/ai_manual_mock_session_test.cpp -o /tmp/ai_manual_mock_session_test
+          /tmp/ai_manual_mock_session_test
       - name: Test AI portal controls
         run: node tests/ai_portal_controls_test.cjs
 

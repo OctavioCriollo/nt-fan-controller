@@ -56,8 +56,9 @@ runtime-configurable from the browser, no recompile in the field.
 ## Web dashboard
 
 A single self-contained page served from the ESP32 itself (PROGMEM, no
-filesystem, no external assets, chunked streaming). Four tabs — **Telemetry /
-Control / Network / Device** — with a 2-second data-only refresh (values update,
+filesystem, no external assets, chunked streaming). Six tabs — **Telemetry /
+Control / Alarms / Network / Device / AI** (Alarms and AI are reserved for
+upcoming features) — with a 2-second data-only refresh (values update,
 the layout never re-renders), snapshot restore on reload, and touch-optimized
 controls. Works in station mode and in the rescue AP.
 
